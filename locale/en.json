@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Context Deck",
+    "description": "Per-session control over the tools, skills, and system prompt sent to the model. Tool guidance is its own category; tool, team, plan, timeline, and MCP prompts are kept out of the basic system prompt and grouped by the existing tool groups, with group switches that only enable or disable guidance injection. Prompt sections can be reordered by drag and drop: DSH native order stays the default, and enabling custom order arranges categories, guidance groups, and sections as contiguous blocks. Edit, disable, or add prompt sections and preview the complete active injection. Changes follow per-session next-step or next-user-turn timing; group definitions are global, while switches and ordering belong to one session. Disabling a tool removes its schema and guidance; disabling a skill blocks its catalog entry, the skill tool, and /name invocation. Subagent sessions are independent, and this is not a security or sandbox boundary."
+  }
+}

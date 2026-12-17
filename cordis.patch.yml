@@ -1,0 +1,5 @@
+# dsh-context-deck — bundle patch
+- insert:
+    - id: context-deck
+      name: 'dsh-context-deck'
+      config: {}

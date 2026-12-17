@@ -1,0 +1,166 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  BUILTIN_GROUPS, createRecord, cloneConfig, normalizeRecord, normalizeGroups, normalizeScenarios, desiredConfig,
+  setToolEnabled, setSkillEnabled, setSectionOverride, setSectionDisabled, clearSection,
+  upsertCustomSection, removeCustomSection, groupState, sameConfig, emptyConfig,
+  addPromptOrderItem, removePromptOrderItem, setPromptOrder,
+} from '../lib/state.js'
+
+test('empty record starts in natural-on mode', () => {
+  const record = createRecord()
+  assert.equal(record.timing, 'next-step')
+  assert.deepEqual(record.active, emptyConfig())
+  assert.equal(record.pending, null)
+})
+
+test('normalization sorts and deduplicates disabled names', () => {
+  const record = normalizeRecord({
+    timing: 'next-turn',
+    active: { disabledTools: ['write', 'read', 'write'], disabledSkills: ['b', 'a'], prompt: {} },
+  })
+  assert.deepEqual(record.active.disabledTools, ['read', 'write'])
+  assert.deepEqual(record.active.disabledSkills, ['a', 'b'])
+})
+
+test('pending is cleared when identical to active or when timing is next-step', () => {
+  const cfg = emptyConfig()
+  cfg.disabledTools = ['bash']
+  const record = normalizeRecord({ timing: 'next-step', active: cfg, pending: cfg })
+  assert.equal(record.pending, null)
+  const same = normalizeRecord({ timing: 'next-turn', active: cfg, pending: structuredClone(cfg) })
+  assert.equal(same.pending, null)
+  const different = normalizeRecord({ timing: 'next-turn', active: cfg, pending: { ...structuredClone(cfg), disabledTools: ['read'] } })
+  assert.notEqual(different.pending, null)
+})
+
+test('editing helpers mutate independent config objects', () => {
+  const a = emptyConfig()
+  const b = cloneConfig(a)
+  setToolEnabled(b, 'bash', false)
+  setToolEnabled(b, 'read', false)
+  setSkillEnabled(b, 'skill-a', false)
+  setSectionOverride(b, 'tool:bash', 'prefer rg', false)
+  setSectionDisabled(b, 'tool:web', true)
+  upsertCustomSection(b, { id: 'one', title: 'Extra', text: 'hello', order: 10, disabled: false, interpolate: false })
+  assert.deepEqual(a.disabledTools, [])
+  assert.deepEqual(b.disabledTools, ['bash', 'read'])
+  assert.deepEqual(b.disabledSkills, ['skill-a'])
+  assert.equal(b.prompt.overrides['tool:bash'].text, 'prefer rg')
+  assert.deepEqual(b.prompt.disabled, ['tool:web'])
+  assert.equal(b.prompt.custom.length, 1)
+  clearSection(b, 'tool:bash')
+  assert.equal(Object.hasOwn(b.prompt.overrides, 'tool:bash'), false)
+  removeCustomSection(b, 'one')
+  assert.equal(b.prompt.custom.length, 0)
+})
+
+test('group state classifies present members by desired enabled state', () => {
+  assert.equal(groupState([], () => true), 'empty')
+  assert.equal(groupState(['a', 'b'], () => true), 'on')
+  assert.equal(groupState(['a', 'b'], () => false), 'off')
+  assert.equal(groupState(['a', 'b'], name => name === 'a'), 'mixed')
+})
+
+test('stored groups are normalized and validated', () => {
+  const groups = normalizeGroups([{ id: 'g1', kind: 'tool', name: ' Files ', members: ['b', 'a', 'a'], createdAt: 't0', updatedAt: 't1' }])
+  assert.equal(groups[0].name, 'Files')
+  assert.deepEqual(groups[0].members, ['a', 'b'])
+  assert.throws(() => normalizeGroups([{ id: 'g1', kind: 'other', name: 'x', members: [] }]), /kind/)
+})
+
+test('built-in groups are normalized, uniquely named, and disjoint per kind', () => {
+  const groups = normalizeGroups(BUILTIN_GROUPS)
+  const tools = groups.filter(group => group.kind === 'tool')
+  const skills = groups.filter(group => group.kind === 'skill')
+  assert.equal(tools.length, 6)
+  assert.equal(skills.length, 4)
+  const ids = new Set()
+  const names = new Set()
+  for (const group of groups) {
+    assert.equal(ids.has(group.id), false, `duplicate id ${group.id}`)
+    ids.add(group.id)
+    const nameKey = `${group.kind}:${group.name.toLocaleLowerCase()}`
+    assert.equal(names.has(nameKey), false, `duplicate name ${group.name}`)
+    names.add(nameKey)
+    assert.ok(group.members.length > 0, `${group.name} has members`)
+  }
+  for (const kind of ['tool', 'skill']) {
+    const seen = new Map()
+    for (const group of groups.filter(entry => entry.kind === kind)) {
+      for (const member of group.members) {
+        assert.equal(seen.has(member), false, `${member} is in both ${seen.get(member)} and ${group.name}`)
+        seen.set(member, group.name)
+      }
+    }
+  }
+  assert.ok(tools.some(group => group.name === '文件与代码' && group.members.includes('read')))
+  assert.ok(tools.some(group => group.name === 'MCP 服务' && group.members.includes('mcp__codegraph__codegraph_explore')))
+  assert.ok(skills.some(group => group.name === '文档与写作' && group.members.includes('office')))
+  assert.ok(skills.some(group => group.name === 'DSH 插件开发' && group.members.includes('dsh-doc')))
+})
+
+test('saved scenarios normalize their control config and reject invalid lists', () => {
+  assert.deepEqual(normalizeScenarios(undefined), [])
+  const scenarios = normalizeScenarios([{
+    id: 'scenario-1',
+    name: '  Writing  ',
+    config: {
+      disabledTools: ['write', 'write'],
+      disabledSkills: ['alpha'],
+      prompt: {
+        overrides: { core: { text: 'Custom {{who}}.', interpolate: true } },
+        disabled: ['tail'],
+        custom: [{ id: 'c1', title: 'Note', text: 'Custom.', order: 10, disabled: false, interpolate: false }],
+        order: ['core', 'tail'],
+      },
+    },
+  }])
+  assert.equal(scenarios[0].name, 'Writing')
+  assert.deepEqual(scenarios[0].config.disabledTools, ['write'])
+  assert.deepEqual(scenarios[0].config.prompt.order, ['core', 'tail'])
+  assert.throws(() => normalizeScenarios([{ id: 's1', name: ' ', config: {} }]), /name/)
+  assert.throws(() => normalizeScenarios([
+    { id: 's1', name: 'One', config: {} },
+    { id: 's1', name: 'Two', config: {} },
+  ]), /duplicate id/)
+})
+
+test('desired config follows pending when it exists', () => {
+  const record = createRecord('next-turn')
+  record.pending = cloneConfig(emptyConfig())
+  record.pending.disabledTools = ['bash']
+  assert.deepEqual(desiredConfig(record).disabledTools, ['bash'])
+  assert.deepEqual(record.active.disabledTools, [])
+  assert.equal(sameConfig(record.active, record.pending), false)
+})
+
+test('prompt order is optional, deduplicated, and validated', () => {
+  assert.equal(emptyConfig().prompt.order, null)
+  const cfg = emptyConfig()
+  setPromptOrder(cfg, ['b', 'a', 'b'])
+  assert.deepEqual(cfg.prompt.order, ['b', 'a'])
+  addPromptOrderItem(cfg, 'c')
+  addPromptOrderItem(cfg, 'c')
+  assert.deepEqual(cfg.prompt.order, ['b', 'a', 'c'])
+  removePromptOrderItem(cfg, 'a')
+  assert.deepEqual(cfg.prompt.order, ['b', 'c'])
+  setPromptOrder(cfg, null)
+  assert.equal(cfg.prompt.order, null)
+
+  const record = normalizeRecord({
+    active: { prompt: { order: ['tail', 'core', 'tail'] } },
+  })
+  assert.deepEqual(record.active.prompt.order, ['tail', 'core'])
+  assert.throws(() => normalizeRecord({ active: { prompt: { order: 'tail' } } }), /session record\.active\.prompt\.order/)
+  assert.throws(() => normalizeRecord({ active: { prompt: { order: [1] } } }), /non-empty string/)
+})
+
+test('an order-only pending configuration survives normalization', () => {
+  const active = emptyConfig()
+  const pending = cloneConfig(active)
+  pending.prompt.order = ['tail', 'core']
+  const record = normalizeRecord({ timing: 'next-turn', active, pending })
+  assert.notEqual(record.pending, null)
+  assert.deepEqual(record.pending.prompt.order, ['tail', 'core'])
+})

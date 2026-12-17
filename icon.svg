@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Context Deck">
+  <g fill="none" stroke="#8EA4D8" stroke-width="2.4" stroke-linecap="round">
+    <path d="M5 10h26"/>
+    <path d="M5 18h26"/>
+    <path d="M5 26h26"/>
+  </g>
+  <circle cx="23" cy="10" r="3.4" fill="#4F7CF7"/>
+  <circle cx="12" cy="18" r="3.4" fill="#4F7CF7"/>
+  <circle cx="26" cy="26" r="3.4" fill="#E0A84A"/>
+</svg>
