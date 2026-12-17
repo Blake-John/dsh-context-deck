@@ -48,6 +48,18 @@ Context Deck 是一个 DSH Web 插件。它在会话标题栏放一个入口，�
 
 在 DSH 的 Plugins 页面选择添加本地插件目录并指向本目录，或由 profile 插件管理器安装该 bundle。
 
+## 发布
+
+仓库通过 GitHub Actions 在推送 `v*` 标签时自动发布到 npm，工作流文件为 `.github/workflows/publish.yml`。
+
+首次使用前，在 npm 包 `dsh-context-deck` 的设置中添加 GitHub Actions Trusted Publisher：
+
+- 仓库：`Blake-John/dsh-context-deck`
+- 工作流：`publish.yml`
+- 允许操作：`npm publish`
+
+发版时先更新 `package.json` 的版本并提交，再创建并推送同名标签（例如版本 `0.1.1` 对应 `v0.1.1`）。工作流会校验标签与版本一致、运行 `npm run check`，然后使用 npm Trusted Publishing（OIDC）带 provenance 发布。仓库不需要保存 `NPM_TOKEN`。
+
 ## 开发检查
 
 ```sh

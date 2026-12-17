@@ -1,9 +1,17 @@
 {
   "name": "dsh-context-deck",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "按会话控制注入模型的工具、技能与系统提示，并提供完整注入预览。",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Blake-John/dsh-context-deck.git"
+  },
+  "homepage": "https://github.com/Blake-John/dsh-context-deck#readme",
+  "bugs": {
+    "url": "https://github.com/Blake-John/dsh-context-deck/issues"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
