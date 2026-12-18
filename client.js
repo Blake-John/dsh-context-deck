@@ -322,7 +322,7 @@ window.__ModuleLoader__.load({
       agentPresetClose: '完成',
       tabAgent: 'Agent 预设',
       agentPaneTitle: 'Agent 预设创建器',
-      agentPaneHint: '从空白、当前会话或现有预设创建完整的 Agent 预设：编辑功能组合、默认启用的工具与技能、默认系统提示，并安装为 profile bundle。',
+      agentPaneHint: '从空白、当前会话或现有预设创建完整的 Agent 预设：配置功能组合、可用工具与技能、默认提示，并安装为 profile bundle。',
       agentPaneLoading: '正在加载 Agent 预设工作区…',
       agentPaneLoadFailed: '加载 Agent 预设工作区失败：{message}',
       agentPaneUnavailable: '暂时无法使用 Agent 预设创建器',
@@ -352,13 +352,17 @@ window.__ModuleLoader__.load({
       agentPromptSourceSession: '当前会话',
       agentPromptSourceScenario: '已加载场景',
       agentPromptSourcePresetDefault: '已保存为预设默认提示',
+      agentPromptSourceYaml: '来自 YAML 配置',
       agentPromptSourceUnknown: '未知',
       agentPromptOrderOn: '已启用自定义顺序',
       agentPromptOrderOff: '未启用自定义顺序',
       agentBasicSectionTitle: '基本信息',
+      agentPresetIdHint: '唯一标识，创建后不可修改；只能用小写字母、数字和连字符，最长 48 个字符。',
+      agentPresetNameHint: '显示在模式选择器中的名称，最长 80 个字符。',
+      agentPresetDescriptionHint: '一句话说明这个预设适合什么工作，会显示在模式选择器里。',
       agentPresetNameTooLong: '预设名称不能超过 80 个字符',
       agentFeaturesSectionTitle: '功能与插件组合',
-      agentFeaturesSectionHint: '按功能卡片编辑已知的插件配置；未识别的插件行会原样保留，可在高级 YAML 中编辑。',
+      agentFeaturesSectionHint: '按功能卡片编辑已知的插件配置；未识别的插件行会原样保留，可在当前配置 YAML 中编辑。',
       agentCategoryAddFeature: '添加功能',
       agentCategoryAddPlaceholder: '选择要添加的功能…',
       agentCategoryAddButton: '添加',
@@ -369,16 +373,16 @@ window.__ModuleLoader__.load({
       agentFeatureRemoveNamed: '移除 {name}',
       agentFeatureProvidedTools: '提供的工具：{tools}',
       agentFeatureNoFields: '该功能没有可编辑字段。',
-      agentFeatureExprReadonly: '由表达式提供，请用高级编辑',
+      agentFeatureExprReadonly: '由表达式提供，请用当前配置 YAML 编辑',
       agentFeaturePresetInherit: '继承父级（未指定）',
       agentFeaturePresetUnknown: '当前值不在列表',
       agentFeaturePresetThisDraft: '当前草稿',
       agentFeaturePresetChecklistEmpty: '没有可选的预设。',
-      agentWhitelistSectionTitle: '默认启用的工具与技能',
-      agentWhitelistHint: '这里只决定新会话默认启用哪些工具与技能；会话内仍可在 Context Deck 中关闭或重新开启，加载场景也不会受此永久限制。',
-      agentToolsAllowlist: '默认启用的工具',
-      agentSkillsAllowlist: '默认启用的技能',
-      agentAllowedCount: '默认启用 {count} 个',
+      agentWhitelistSectionTitle: '预设可用的工具与技能',
+      agentWhitelistHint: '这里的勾选项就是这个 Agent 实际配置的工具与技能。场景导入只加入场景中启用的项；会话中的 Context Deck 和场景只能在这个范围内关闭或重新开启，不能增加未配置的能力；如需增加，请在这里勾选、调整功能组合，或重新导入场景。',
+      agentToolsAllowlist: '可用工具',
+      agentSkillsAllowlist: '可用技能',
+      agentAllowedCount: '已配置 {count} 个',
       agentToolSearchPlaceholder: '搜索工具…',
       agentSkillSearchPlaceholder: '搜索技能…',
       agentAddToolPlaceholder: '输入工具名并添加',
@@ -386,63 +390,42 @@ window.__ModuleLoader__.load({
       agentAddTool: '添加工具',
       agentAddSkill: '添加技能',
       agentAllowEmpty: '没有匹配的选项。',
-      agentScenarioSectionTitle: '从已有场景加载',
-      agentScenarioSectionHint: '选择已保存场景，把它的工具、技能和提示导入为当前预设草稿的默认设置；不会绑定该场景，之后修改或删除场景不影响预设。',
+      agentScenarioSectionTitle: '从场景导入配置',
+      agentScenarioSectionHint: '选择已保存场景并导入：场景中启用的工具/技能会直接成为此预设的可用能力，场景中关闭的不会加入；提示策略成为默认提示。只复制配置，不绑定场景，之后修改源场景不影响预设。',
       agentScenarioSelectPlaceholder: '选择场景…',
       agentScenarioBound: '绑定预设 {id}',
       agentScenarioKindPrompt: '仅提示',
-      agentScenarioApplyTools: '应用工具',
-      agentScenarioApplySkills: '应用技能',
-      agentScenarioApplyPrompt: '应用提示',
-      agentScenarioApplyAll: '全部应用',
-      agentScenarioApplied: '已把场景「{name}」的工具、技能和提示导入为预设默认设置',
-      agentAssetsSectionTitle: '素材库',
-      agentToolPresetsTitle: '工具预设',
-      agentSkillPresetsTitle: '技能预设',
-      agentAssetSelectPlaceholder: '选择预设…',
-      agentAssetReplace: '替换',
-      agentAssetAppend: '追加',
-      agentAssetDelete: '删除',
-      agentAssetConfirmDelete: '确认删除',
-      agentAssetNamePlaceholder: '新预设名称',
-      agentSaveToolPreset: '保存当前名单为工具预设',
-      agentSaveSkillPreset: '保存当前名单为技能预设',
-      agentAssetNameRequired: '请填写预设名称',
-      agentAssetApplied: '已应用预设「{name}」',
-      agentToolPresetSaved: '工具预设「{name}」已保存',
-      agentSkillPresetSaved: '技能预设「{name}」已保存',
-      agentAssetDeleted: '已删除预设',
-      agentPromptPresetsTitle: '提示预设',
-      agentPromptPresetSelectPlaceholder: '选择提示预设…',
-      agentPromptPresetLoad: '载入提示',
-      agentPromptPresetNamePlaceholder: '新提示预设名称',
-      agentSavePromptPreset: '保存当前提示为提示预设',
-      agentPromptPresetSaved: '提示预设「{name}」已保存',
-      agentPromptPresetLoaded: '已载入提示预设',
+      agentScenarioApplyTools: '导入工具',
+      agentScenarioApplySkills: '导入技能',
+      agentScenarioApplyPrompt: '导入提示',
+      agentScenarioApplyAll: '导入全部配置',
+      agentScenarioApplied: '已从场景「{name}」导入工具、技能和提示配置',
       agentPromptSectionTitle: '系统提示策略',
-      agentPromptPolicyHint: '逐区段编辑请到现有「系统提示」页调整当前会话，再回来点击“使用当前会话提示”捕获。保存预设时这些内容会作为预设默认提示保存；不再创建绑定提示场景，新会话使用默认提示，会话内仍可修改。',
+      agentPromptPolicyHint: '逐区段编辑请到现有「系统提示」页调整当前会话，再回来点击“使用当前会话提示”捕获。默认提示保存在预设自身，新会话使用，会话内仍可修改；不创建绑定场景。',
       agentUseCurrentPrompt: '使用当前会话提示',
       agentClearPrompt: '清空提示策略',
       agentPromptCaptured: '已捕获当前会话提示',
       agentPromptCleared: '已清空提示策略',
       agentLoadScenarioPrompt: '载入所选场景的提示',
       agentPromptScenarioPlaceholder: '选择场景以载入提示…',
-      agentYamlSectionTitle: '高级 YAML',
-      agentYamlHint: '直接编辑插件组合 YAML。后端会拒绝 dsh-context-deck/preset 控制行和重复 id；重新序列化可能重排格式，这是预期行为。',
-      agentYamlOpen: '打开高级 YAML',
-      agentYamlHide: '收起高级 YAML',
-      agentYamlLoading: '正在生成 YAML…',
+      agentYamlSectionTitle: '当前配置 YAML',
+      agentYamlHint: '以下内容包含基本信息、插件组合、可用工具/技能和默认提示；上方配置或场景导入变化时会自动同步。可直接编辑后应用。',
+      agentYamlOpen: '展开当前配置 YAML',
+      agentYamlHide: '收起当前配置 YAML',
+      agentYamlLoading: '正在同步 YAML…',
       agentYamlApply: '应用',
-      agentYamlApplied: '已应用高级 YAML 修改',
-      agentYamlInvalid: 'YAML 解析返回了无效结果',
+      agentYamlApplied: '已应用当前配置 YAML',
+      agentYamlInvalid: 'YAML 解析返回了无效配置',
       agentYamlParseFailed: '解析 YAML 失败：{message}',
       agentYamlSerializeFailed: '生成 YAML 失败：{message}',
+      agentYamlDirtyHint: 'YAML 有尚未应用的修改；应用或取消后才会重新同步当前配置。',
+      agentYamlReset: '重置为当前配置',
       agentSaveSectionTitle: '创建并安装',
       agentSaveHint: '会生成并安装一个新的 profile bundle，可能运行包管理器并修改 profile 依赖；它对整个 profile 生效。',
       agentSaveSubmit: '创建并安装 Agent 预设',
       agentSaveSuccess: 'Agent 预设已创建',
-      agentSaveApplied: '已创建「{name}」（{id}）。安装包：{packageName}；默认设置：{defaultToolCount} 个工具、{defaultSkillCount} 个技能及系统提示已随预设保存。当前会话未切换，请在新会话的模式选择器中选择该预设。',
-      agentSaveRestart: '已创建「{name}」（{id}）。安装包：{packageName}；默认设置：{defaultToolCount} 个工具、{defaultSkillCount} 个技能及系统提示已随预设保存。需要重启 DSH 后才会出现在模式选择器中；当前会话未切换。',
+      agentSaveApplied: '已创建「{name}」（{id}）。安装包：{packageName}；可用工具：{defaultToolCount} 个、可用技能：{defaultSkillCount} 个及默认提示已随预设保存。当前会话未切换，请在新会话的模式选择器中选择该预设。',
+      agentSaveRestart: '已创建「{name}」（{id}）。安装包：{packageName}；可用工具：{defaultToolCount} 个、可用技能：{defaultSkillCount} 个及默认提示已随预设保存。需要重启 DSH 后才会出现在模式选择器中；当前会话未切换。',
       agentSaveAgain: '新建另一个',
       agentViewCreate: '新建预设',
       agentViewManage: '管理预设',
@@ -464,7 +447,7 @@ window.__ModuleLoader__.load({
       agentManageHealthPendingDelete: '待删除',
       agentManageHealthUnknown: '状态未知',
       agentManageLiveSessions: '活动会话 {count} 个',
-      agentManageDefaults: '默认设置：{tools} 个工具 · {skills} 个技能 · 提示随预设保存',
+      agentManageDefaults: '已配置：{tools} 个可用工具 · {skills} 个可用技能 · 提示随预设保存',
       agentManageBrokenReason: '损坏原因：{message}',
       agentManagePendingError: '上次处理失败：{message}',
       agentManageEdit: '编辑',
@@ -484,11 +467,11 @@ window.__ModuleLoader__.load({
       agentManagePackageName: '安装包名',
       agentManageCancelEdit: '取消编辑并返回管理',
       agentManageSaveSectionTitle: '保存修改',
-      agentManageSaveHint: '保存会就地更新该生成预设及其默认设置；已有活动会话保持旧配置，直到重启或新会话。',
+      agentManageSaveHint: '保存会就地更新该生成预设的可用工具、可用技能和默认提示；已有活动会话保持旧配置，直到重启或新会话。',
       agentManageSaveSubmit: '保存预设修改',
       agentManageSavedTitle: '预设修改已保存',
       agentManageSavedRestartTitle: '已保存，重启后生效',
-      agentManageSavedApplied: '已更新「{name}」（{id}）。安装包：{packageName}；默认设置：{defaultToolCount} 个工具、{defaultSkillCount} 个技能及系统提示已随预设保存。',
+      agentManageSavedApplied: '已更新「{name}」（{id}）。安装包：{packageName}；可用工具：{defaultToolCount} 个、可用技能：{defaultSkillCount} 个及默认提示已随预设保存。',
       agentManageSavedRestart: '已保存对「{name}」（{id}）的修改，需要重启 DSH 后生效。',
       agentManageSavedInUse: '已保存对「{name}」（{id}）的修改，需要重启 DSH 后生效。当前使用该预设的活动会话保持旧配置；新会话或重启后使用新配置。',
       agentManageConflict: '保存失败：该预设已被修改（{message}）。请返回管理列表并重新打开编辑。',
@@ -501,7 +484,7 @@ window.__ModuleLoader__.load({
       agentManageReferencedBy: '其他预设引用：{ids}',
       agentManageNoReferences: '没有其他预设引用它。',
       agentManageDeleteConfirm: '确认删除',
-      agentManageDeleteConfirmWarn: '删除会移除该生成预设及其默认设置；正在使用它的会话保持旧配置直到关闭。',
+      agentManageDeleteConfirmWarn: '删除会移除该生成预设及其可用工具、可用技能和默认提示；正在使用它的会话保持旧配置直到关闭。',
       agentManageDeleteAppliedTitle: '已删除生成预设',
       agentManageDeleteApplied: '已删除「{id}」。',
       agentManageDeleteRestartTitle: '已标记删除',
@@ -628,6 +611,50 @@ window.__ModuleLoader__.load({
       agentField_modelSelection: '模型选择',
       agentField_modelDiscovery: '模型发现',
       agentField_maxDepth: '最大深度',
+      agentFieldDesc_agentPreset: '子代理默认使用的 Agent Preset；留空继承当前预设或宿主默认。',
+      agentFieldDesc_allowParallelInProgress: '允许待办清单中同时存在多个进行中的任务。',
+      agentFieldDesc_allowedAgentPresets: '允许子代理切换的预设白名单。',
+      agentFieldDesc_applyPatch: '启用补丁应用工具 apply_patch。',
+      agentFieldDesc_complete: '将前缀作为完整系统提示，抑制后缀及其他所有区段。',
+      agentFieldDesc_customSkillDirs: '额外扫描的技能目录（每行一个路径）。',
+      agentFieldDesc_edit: '启用文件编辑工具 edit。',
+      agentFieldDesc_enableRunInBackground: '允许命令在后台继续运行。',
+      agentFieldDesc_fetch: '启用网页抓取工具 web_fetch。',
+      agentFieldDesc_fetchMaxOutputChars: 'fetch 返回内容的最大字符数。',
+      agentFieldDesc_fetchTimeoutMs: '网页抓取超时时间（毫秒）。',
+      agentFieldDesc_globMaxResults: 'glob 返回结果的最大数量。',
+      agentFieldDesc_grepMaxMatches: 'grep 返回匹配项的最大数量。',
+      agentFieldDesc_headChars: '工具结果裁剪时保留的头部字符数。',
+      agentFieldDesc_includeDefaultRoots: '扫描默认技能根目录（包括项目与内置目录）。',
+      agentFieldDesc_includeRuntimeContext: '在系统提示中包含运行时上下文区段。',
+      agentFieldDesc_interrupt: '允许中断正在运行的子代理。',
+      agentFieldDesc_maxBytes: '读取指令文件的最大字节数。',
+      agentFieldDesc_maxConsecutiveWakes: '单个任务连续唤醒的最大次数。',
+      agentFieldDesc_maxDepth: '子代理最大递归委派深度。',
+      agentFieldDesc_maxWaitTimeoutMs: '等待任务的超时上限（毫秒）。',
+      agentFieldDesc_mode: '提问工具的交互模式（legacy 为阻塞式，timed 为限时模式）。',
+      agentFieldDesc_modelDiscovery: '暴露 list_subagent_models，让模型发现可选模型。',
+      agentFieldDesc_modelSelection: '允许调用方为子代理选择模型。',
+      agentFieldDesc_prefix: '系统提示开头的角色前缀文本。',
+      agentFieldDesc_promoteOnTimeout: '命令超时后提升为后台任务继续处理。',
+      agentFieldDesc_provider: '选择该功能使用的执行提供方；保持默认通常即可。',
+      agentFieldDesc_read: '启用文件读取工具 read。',
+      agentFieldDesc_readImage: '启用图片读取工具 read_image。',
+      agentFieldDesc_refreshIntervalMs: '时间上下文的刷新间隔（毫秒）。',
+      agentFieldDesc_sampleOverCapGlobResults: 'glob 超过结果上限时进行采样，而不是只保留前 N 项。',
+      agentFieldDesc_search: '启用网页搜索工具 web_search。',
+      agentFieldDesc_searchMaxResults: '网页搜索结果的最大数量。',
+      agentFieldDesc_searchTimeoutMs: '网页搜索的超时时间（毫秒）。',
+      agentFieldDesc_section: '计划模式启用时注入的策略说明文本。',
+      agentFieldDesc_suffix: '系统提示结尾的角色后缀文本。',
+      agentFieldDesc_tailChars: '工具结果裁剪时保留的尾部字符数。',
+      agentFieldDesc_thresholdChars: '触发工具结果裁剪的字符阈值。',
+      agentFieldDesc_timeZone: '时间上下文使用的时区（IANA 名称，如 Asia/Shanghai）。',
+      agentFieldDesc_timeout: '限时提问模式的等待秒数，-1 表示不自动继续。',
+      agentFieldDesc_timeoutMs: '文件搜索操作超时时间（毫秒）。',
+      agentFieldDesc_toolName: '暴露给模型的工具名；修改后需同步工具清单和子代理引用。',
+      agentFieldDesc_waitTimeoutMs: '等待后台任务的默认超时时间（毫秒）。',
+      agentFieldDesc_write: '启用文件写入工具 write。',
       orderTitle: '注入顺序',
       orderModeNative: 'DSH 原生顺序',
       orderModeCustom: '自定义顺序',
@@ -972,7 +999,7 @@ window.__ModuleLoader__.load({
       agentPresetClose: 'Done',
       tabAgent: 'Agent Presets',
       agentPaneTitle: 'Agent Preset builder',
-      agentPaneHint: 'Create a complete Agent Preset from a blank draft, the current session, or an existing preset: edit the feature composition, default enabled tools and skills, and the default system prompt, then install it as a profile bundle.',
+      agentPaneHint: 'Create a complete Agent Preset from a blank draft, the current session, or an existing preset: configure the feature composition, available tools and skills, and the default prompt, then install it as a profile bundle.',
       agentPaneLoading: 'Loading the Agent Preset workspace…',
       agentPaneLoadFailed: 'Could not load the Agent Preset workspace: {message}',
       agentPaneUnavailable: 'The Agent Preset builder is unavailable',
@@ -1002,13 +1029,17 @@ window.__ModuleLoader__.load({
       agentPromptSourceSession: 'Current session',
       agentPromptSourceScenario: 'Loaded scenario',
       agentPromptSourcePresetDefault: 'Saved as preset default prompt',
+      agentPromptSourceYaml: 'From YAML configuration',
       agentPromptSourceUnknown: 'Unknown',
       agentPromptOrderOn: 'Custom order enabled',
       agentPromptOrderOff: 'Custom order off',
       agentBasicSectionTitle: 'Basic information',
+      agentPresetIdHint: 'Unique identifier that cannot be changed after creation; lowercase letters, digits, and hyphens only, up to 48 characters.',
+      agentPresetNameHint: 'Name shown in the mode selector, up to 80 characters.',
+      agentPresetDescriptionHint: 'One sentence describing what this preset is for; shown in the mode selector.',
       agentPresetNameTooLong: 'Preset name must be at most 80 characters',
       agentFeaturesSectionTitle: 'Features and plugin composition',
-      agentFeaturesSectionHint: 'Edit known plugin configuration through feature cards. Unrecognized rows are kept untouched and can be edited in the advanced YAML editor.',
+      agentFeaturesSectionHint: 'Edit known plugin configuration through feature cards. Unrecognized rows are kept untouched and can be edited in the current configuration YAML.',
       agentCategoryAddFeature: 'Add feature',
       agentCategoryAddPlaceholder: 'Choose a feature to add…',
       agentCategoryAddButton: 'Add',
@@ -1019,16 +1050,16 @@ window.__ModuleLoader__.load({
       agentFeatureRemoveNamed: 'Remove {name}',
       agentFeatureProvidedTools: 'Tools provided: {tools}',
       agentFeatureNoFields: 'This feature has no editable fields.',
-      agentFeatureExprReadonly: 'Provided by an expression; edit it in advanced YAML',
+      agentFeatureExprReadonly: 'Provided by an expression; edit it in the current configuration YAML',
       agentFeaturePresetInherit: 'Inherit from parent (unspecified)',
       agentFeaturePresetUnknown: 'current value not in list',
       agentFeaturePresetThisDraft: 'current draft',
       agentFeaturePresetChecklistEmpty: 'No presets available.',
-      agentWhitelistSectionTitle: 'Default enabled tools and skills',
-      agentWhitelistHint: 'This only decides which tools and skills are enabled by default in new sessions; within a session the Context Deck can still turn them off or back on, and loading a scenario is not permanently restricted by it.',
-      agentToolsAllowlist: 'Default enabled tools',
-      agentSkillsAllowlist: 'Default enabled skills',
-      agentAllowedCount: '{count} enabled by default',
+      agentWhitelistSectionTitle: 'Tool and skills available to this preset',
+      agentWhitelistHint: 'The checked items here are the tools and skills this Agent is actually configured with. A scenario import only adds the items enabled in that scenario; the session Context Deck and scenarios can only turn items off or back on within this range and cannot add unconfigured capabilities. To add more, check them here, adjust the feature composition, or import another scenario.',
+      agentToolsAllowlist: 'Available tools',
+      agentSkillsAllowlist: 'Available skills',
+      agentAllowedCount: '{count} configured',
       agentToolSearchPlaceholder: 'Search tools…',
       agentSkillSearchPlaceholder: 'Search skills…',
       agentAddToolPlaceholder: 'Type a tool name to add',
@@ -1036,63 +1067,42 @@ window.__ModuleLoader__.load({
       agentAddTool: 'Add tool',
       agentAddSkill: 'Add skill',
       agentAllowEmpty: 'No matching options.',
-      agentScenarioSectionTitle: 'Load from a saved scenario',
-      agentScenarioSectionHint: 'Choose a saved scenario to import its tools, skills, and prompt as this draft’s preset defaults; the scenario is not bound, and later scenario edits or deletion do not affect the preset.',
+      agentScenarioSectionTitle: 'Import configuration from a scenario',
+      agentScenarioSectionHint: 'Choose a saved scenario to import: tools and skills enabled in the scenario become this preset’s available capabilities directly, while disabled ones are not added; the prompt policy becomes the default prompt. Only the configuration is copied; the scenario is not bound, and later edits to the source scenario do not affect the preset.',
       agentScenarioSelectPlaceholder: 'Choose a scenario…',
       agentScenarioBound: 'bound preset {id}',
       agentScenarioKindPrompt: 'prompt only',
-      agentScenarioApplyTools: 'Apply tools',
-      agentScenarioApplySkills: 'Apply skills',
-      agentScenarioApplyPrompt: 'Apply prompt',
-      agentScenarioApplyAll: 'Apply all',
-      agentScenarioApplied: 'Imported the tools, skills, and prompt of scenario "{name}" as preset defaults',
-      agentAssetsSectionTitle: 'Library',
-      agentToolPresetsTitle: 'Tool presets',
-      agentSkillPresetsTitle: 'Skill presets',
-      agentAssetSelectPlaceholder: 'Choose a preset…',
-      agentAssetReplace: 'Replace',
-      agentAssetAppend: 'Append',
-      agentAssetDelete: 'Delete',
-      agentAssetConfirmDelete: 'Confirm delete',
-      agentAssetNamePlaceholder: 'New preset name',
-      agentSaveToolPreset: 'Save current list as tool preset',
-      agentSaveSkillPreset: 'Save current list as skill preset',
-      agentAssetNameRequired: 'Enter a preset name',
-      agentAssetApplied: 'Applied preset "{name}"',
-      agentToolPresetSaved: 'Tool preset "{name}" saved',
-      agentSkillPresetSaved: 'Skill preset "{name}" saved',
-      agentAssetDeleted: 'Preset deleted',
-      agentPromptPresetsTitle: 'Prompt presets',
-      agentPromptPresetSelectPlaceholder: 'Choose a prompt preset…',
-      agentPromptPresetLoad: 'Load prompt',
-      agentPromptPresetNamePlaceholder: 'New prompt preset name',
-      agentSavePromptPreset: 'Save current prompt as prompt preset',
-      agentPromptPresetSaved: 'Prompt preset "{name}" saved',
-      agentPromptPresetLoaded: 'Prompt preset loaded',
+      agentScenarioApplyTools: 'Import tools',
+      agentScenarioApplySkills: 'Import skills',
+      agentScenarioApplyPrompt: 'Import prompt',
+      agentScenarioApplyAll: 'Import all configuration',
+      agentScenarioApplied: 'Imported tools, skills, and prompt configuration from scenario "{name}"',
       agentPromptSectionTitle: 'System prompt policy',
-      agentPromptPolicyHint: 'Edit sections in the existing System Prompt tab for the current session, then come back and capture them with "Use current session prompt". Saving the preset stores this content as the preset default prompt; no bound prompt scenario is created, new sessions use the default prompt, and sessions can still modify it.',
+      agentPromptPolicyHint: 'Edit sections in the existing System Prompt tab for the current session, then come back and capture them with "Use current session prompt". The default prompt is stored in the preset itself, used by new sessions, and can still be modified within a session; no bound scenario is created.',
       agentUseCurrentPrompt: 'Use current session prompt',
       agentClearPrompt: 'Clear prompt policy',
       agentPromptCaptured: 'Captured the current session prompt',
       agentPromptCleared: 'Prompt policy cleared',
       agentLoadScenarioPrompt: 'Load the selected scenario prompt',
       agentPromptScenarioPlaceholder: 'Choose a scenario to load prompt…',
-      agentYamlSectionTitle: 'Advanced YAML',
-      agentYamlHint: 'Edit the plugin composition YAML directly. The backend rejects dsh-context-deck/preset control rows and duplicate ids; re-serialization may reorder formatting, which is expected.',
-      agentYamlOpen: 'Open advanced YAML',
-      agentYamlHide: 'Hide advanced YAML',
-      agentYamlLoading: 'Generating YAML…',
+      agentYamlSectionTitle: 'Current configuration YAML',
+      agentYamlHint: 'This document contains basic information, the plugin composition, available tools/skills, and the default prompt; it syncs automatically when the configuration above or a scenario import changes. Edit it directly and apply.',
+      agentYamlOpen: 'Expand current configuration YAML',
+      agentYamlHide: 'Collapse current configuration YAML',
+      agentYamlLoading: 'Syncing YAML…',
       agentYamlApply: 'Apply',
-      agentYamlApplied: 'Applied the advanced YAML changes',
-      agentYamlInvalid: 'YAML parsing returned an invalid result',
+      agentYamlApplied: 'Applied the current configuration YAML',
+      agentYamlInvalid: 'YAML parsing returned an invalid configuration',
       agentYamlParseFailed: 'Could not parse YAML: {message}',
       agentYamlSerializeFailed: 'Could not generate YAML: {message}',
+      agentYamlDirtyHint: 'The YAML has unapplied changes; it will resync with the current configuration after you apply or cancel.',
+      agentYamlReset: 'Reset to current configuration',
       agentSaveSectionTitle: 'Create and install',
       agentSaveHint: 'Generates and installs a new profile bundle. It may run the package manager and modify profile dependencies, and it affects the entire profile.',
       agentSaveSubmit: 'Create and install Agent Preset',
       agentSaveSuccess: 'Agent Preset created',
-      agentSaveApplied: 'Created "{name}" ({id}). Package: {packageName}; defaults saved with the preset: {defaultToolCount} tools, {defaultSkillCount} skills, and the system prompt. The current session was not switched; select the preset in a new session’s mode selector.',
-      agentSaveRestart: 'Created "{name}" ({id}). Package: {packageName}; defaults saved with the preset: {defaultToolCount} tools, {defaultSkillCount} skills, and the system prompt. Restart DSH before it appears in the mode selector; the current session was not switched.',
+      agentSaveApplied: 'Created "{name}" ({id}). Package: {packageName}; available tools: {defaultToolCount}, available skills: {defaultSkillCount}, and the default prompt are saved with the preset. The current session was not switched; select the preset in a new session’s mode selector.',
+      agentSaveRestart: 'Created "{name}" ({id}). Package: {packageName}; available tools: {defaultToolCount}, available skills: {defaultSkillCount}, and the default prompt are saved with the preset. Restart DSH before it appears in the mode selector; the current session was not switched.',
       agentSaveAgain: 'Create another',
       agentViewCreate: 'New preset',
       agentViewManage: 'Manage presets',
@@ -1114,7 +1124,7 @@ window.__ModuleLoader__.load({
       agentManageHealthPendingDelete: 'Pending deletion',
       agentManageHealthUnknown: 'Unknown state',
       agentManageLiveSessions: 'Active sessions: {count}',
-      agentManageDefaults: 'Defaults: {tools} tools · {skills} skills · prompt saved with preset',
+      agentManageDefaults: 'Configured: {tools} available tools · {skills} available skills · prompt saved with preset',
       agentManageBrokenReason: 'Broken: {message}',
       agentManagePendingError: 'Last maintenance error: {message}',
       agentManageEdit: 'Edit',
@@ -1134,11 +1144,11 @@ window.__ModuleLoader__.load({
       agentManagePackageName: 'Package name',
       agentManageCancelEdit: 'Cancel editing and return to management',
       agentManageSaveSectionTitle: 'Save changes',
-      agentManageSaveHint: 'Saving updates this generated preset and its defaults in place; active sessions keep the old configuration until a restart or a new session.',
+      agentManageSaveHint: 'Saving updates this generated preset’s available tools, available skills, and default prompt in place; active sessions keep the old configuration until a restart or a new session.',
       agentManageSaveSubmit: 'Save preset changes',
       agentManageSavedTitle: 'Preset changes saved',
       agentManageSavedRestartTitle: 'Saved; takes effect after restart',
-      agentManageSavedApplied: 'Updated "{name}" ({id}). Package: {packageName}; defaults saved with the preset: {defaultToolCount} tools, {defaultSkillCount} skills, and the system prompt.',
+      agentManageSavedApplied: 'Updated "{name}" ({id}). Package: {packageName}; available tools: {defaultToolCount}, available skills: {defaultSkillCount}, and the default prompt are saved with the preset.',
       agentManageSavedRestart: 'Saved changes to "{name}" ({id}); restart DSH for them to take effect.',
       agentManageSavedInUse: 'Saved changes to "{name}" ({id}); restart DSH for them to take effect. Active sessions using this preset keep the old configuration; new sessions or a restart use the new configuration.',
       agentManageConflict: 'Save failed: this preset changed since it was opened ({message}). Return to the management list and reopen it for editing.',
@@ -1151,7 +1161,7 @@ window.__ModuleLoader__.load({
       agentManageReferencedBy: 'Referenced by other presets: {ids}',
       agentManageNoReferences: 'No other presets reference it.',
       agentManageDeleteConfirm: 'Confirm delete',
-      agentManageDeleteConfirmWarn: 'Deleting removes this generated preset and its defaults; sessions using it keep the old configuration until they close.',
+      agentManageDeleteConfirmWarn: 'Deleting removes this generated preset, its available tools, available skills, and default prompt; sessions using it keep the old configuration until they close.',
       agentManageDeleteAppliedTitle: 'Generated preset deleted',
       agentManageDeleteApplied: 'Deleted "{id}".',
       agentManageDeleteRestartTitle: 'Marked for deletion',
@@ -1278,6 +1288,50 @@ window.__ModuleLoader__.load({
       agentField_modelSelection: 'Model selection',
       agentField_modelDiscovery: 'Model discovery',
       agentField_maxDepth: 'Max depth',
+      agentFieldDesc_agentPreset: 'Agent Preset used by sub-agents by default; leave empty to inherit the current preset or host default.',
+      agentFieldDesc_allowParallelInProgress: 'Allow multiple todos to be in progress at the same time.',
+      agentFieldDesc_allowedAgentPresets: 'Presets sub-agents are allowed to switch to.',
+      agentFieldDesc_applyPatch: 'Enable the apply_patch tool.',
+      agentFieldDesc_complete: 'Use the prefix as the complete system prompt, suppressing the suffix and every other section.',
+      agentFieldDesc_customSkillDirs: 'Additional skill directories to scan (one path per line).',
+      agentFieldDesc_edit: 'Enable the edit tool.',
+      agentFieldDesc_enableRunInBackground: 'Allow commands to keep running in the background.',
+      agentFieldDesc_fetch: 'Enable the web_fetch tool.',
+      agentFieldDesc_fetchMaxOutputChars: 'Maximum characters returned by web fetch.',
+      agentFieldDesc_fetchTimeoutMs: 'Web fetch timeout in milliseconds.',
+      agentFieldDesc_globMaxResults: 'Maximum number of results returned by glob.',
+      agentFieldDesc_grepMaxMatches: 'Maximum number of matches returned by grep.',
+      agentFieldDesc_headChars: 'Number of leading characters kept when pruning tool results.',
+      agentFieldDesc_includeDefaultRoots: 'Scan the default skill roots, including project and bundled directories.',
+      agentFieldDesc_includeRuntimeContext: 'Include the runtime context section in the system prompt.',
+      agentFieldDesc_interrupt: 'Allow running sub-agents to be interrupted.',
+      agentFieldDesc_maxBytes: 'Maximum bytes read from instruction files.',
+      agentFieldDesc_maxConsecutiveWakes: 'Maximum consecutive wake-ups for a single job.',
+      agentFieldDesc_maxDepth: 'Maximum recursive delegation depth for sub-agents.',
+      agentFieldDesc_maxWaitTimeoutMs: 'Upper bound for task wait timeouts in milliseconds.',
+      agentFieldDesc_mode: 'Question tool mode (legacy blocks until answered; timed uses a time limit).',
+      agentFieldDesc_modelDiscovery: 'Expose list_subagent_models so the model can discover available models.',
+      agentFieldDesc_modelSelection: 'Allow callers to choose a model for sub-agents.',
+      agentFieldDesc_prefix: 'Persona prefix text placed at the start of the system prompt.',
+      agentFieldDesc_promoteOnTimeout: 'Promote a timed-out command to a background job.',
+      agentFieldDesc_provider: 'Execution provider for this feature; the default is usually fine.',
+      agentFieldDesc_read: 'Enable the read tool.',
+      agentFieldDesc_readImage: 'Enable the read_image tool.',
+      agentFieldDesc_refreshIntervalMs: 'Refresh interval for the time context in milliseconds.',
+      agentFieldDesc_sampleOverCapGlobResults: 'Sample glob results when over the cap instead of keeping only the first N.',
+      agentFieldDesc_search: 'Enable the web_search tool.',
+      agentFieldDesc_searchMaxResults: 'Maximum number of web search results.',
+      agentFieldDesc_searchTimeoutMs: 'Web search timeout in milliseconds.',
+      agentFieldDesc_section: 'Guidance text injected while plan mode is active.',
+      agentFieldDesc_suffix: 'Persona suffix text placed at the end of the system prompt.',
+      agentFieldDesc_tailChars: 'Number of trailing characters kept when pruning tool results.',
+      agentFieldDesc_thresholdChars: 'Character threshold that triggers tool result pruning.',
+      agentFieldDesc_timeZone: 'Time zone for the time context (IANA name, e.g. Asia/Shanghai).',
+      agentFieldDesc_timeout: 'Wait seconds for timed ask-user mode; -1 disables automatic continuation.',
+      agentFieldDesc_timeoutMs: 'Timeout for file search operations in milliseconds.',
+      agentFieldDesc_toolName: 'Tool name exposed to the model; changing it requires syncing the tool list and sub-agent references.',
+      agentFieldDesc_waitTimeoutMs: 'Default wait timeout for background jobs in milliseconds.',
+      agentFieldDesc_write: 'Enable the write tool.',
       orderTitle: 'Injection order',
       orderModeNative: 'DSH native order',
       orderModeCustom: 'Custom order',
@@ -1530,6 +1584,7 @@ select.cdeck-input { cursor: pointer; }
 .cdeck-agentpreset-section-title { font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--dsw-alias-label-primary); }
 .cdeck-agentpreset-source { font-size: 11.5px; line-height: 1.55; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
 .cdeck-agentpreset-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.cdeck-agentpreset-field-desc { font-size: 10.5px; line-height: 1.5; }
 .cdeck-agentpreset-check { display: flex; align-items: flex-start; gap: 8px; min-width: 0; font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--dsw-alias-label-primary); cursor: pointer; }
 .cdeck-agentpreset-check input { flex: 0 0 auto; width: 14px; height: 14px; margin: 3px 0 0; accent-color: var(--dsw-alias-brand-primary); cursor: pointer; }
 .cdeck-agentpreset-check-hint { margin: -5px 0 0 22px; font-size: 11px; line-height: 1.5; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
@@ -1584,7 +1639,6 @@ select.cdeck-input { cursor: pointer; }
 .cdeck-agentpreset-option { display: flex; align-items: flex-start; gap: 7px; min-width: 0; padding: 4px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.45; color: var(--dsw-alias-label-primary); border-radius: 6px; cursor: pointer; overflow-wrap: anywhere; }
 .cdeck-agentpreset-option:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, transparent); }
 .cdeck-agentpreset-option input { flex: 0 0 auto; width: 13px; height: 13px; margin: 2px 0 0; accent-color: var(--dsw-alias-brand-primary); cursor: pointer; }
-.cdeck-agentpreset-asset-block { display: flex; flex-direction: column; gap: 7px; min-width: 0; padding-top: 4px; }
 .cdeck-agentpreset-textarea { height: auto; min-height: 84px; padding: 9px 11px; resize: vertical; line-height: 1.55; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .cdeck-agentpreset-yaml { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .cdeck-agentpreset-yaml-text { min-height: 200px; white-space: pre; overflow: auto; }
@@ -4583,6 +4637,31 @@ select.cdeck-input { cursor: pointer; }
       return names
     }
 
+    const FEATURE_TOOL_FIELDS = Object.freeze({
+      'tool-fs': Object.freeze({
+        read: 'read', readImage: 'read_image', write: 'write', edit: 'edit', applyPatch: 'apply_patch',
+      }),
+      'tool-web': Object.freeze({ search: 'web_search', fetch: 'web_fetch' }),
+    })
+
+    function syncFeatureToolFieldToggles(plugins, catalog, allowedTools, knownTools) {
+      const allowed = allowedTools instanceof Set ? allowedTools : new Set(allowedTools)
+      const known = knownTools instanceof Set ? knownTools : null
+      for (const instance of scanFeatureInstances(plugins, catalog)) {
+        const mapping = FEATURE_TOOL_FIELDS[instance.feature.id]
+        if (mapping === undefined) continue
+        const entry = instance.entry
+        if (entry.config === undefined) entry.config = {}
+        if (!isPlainRecord(entry.config)) continue
+        if (typeof entry.config.$dshJs === 'string' && Object.keys(entry.config).length === 1) continue
+        for (const fieldKey of Object.keys(mapping)) {
+          const toolName = mapping[fieldKey]
+          if (known !== null && !known.has(toolName)) continue
+          entry.config[fieldKey] = allowed.has(toolName)
+        }
+      }
+    }
+
     function uniqueEntryId(base, used) {
       const root = typeof base === 'string' && base.length > 0 ? base : 'feature'
       let id = root
@@ -4675,8 +4754,16 @@ select.cdeck-input { cursor: pointer; }
       return key
     }
 
+    function fieldDescriptionText(t, key) {
+      const dictionaryKey = 'agentFieldDesc_' + key
+      const value = t(dictionaryKey)
+      if (typeof value === 'string' && value.length > 0 && value !== dictionaryKey) return value
+      return ''
+    }
+
     function promptSourceLabel(t, source) {
       switch (source) {
+        case 'yaml': return t('agentPromptSourceYaml')
         case 'preset-default': return t('agentPromptSourcePresetDefault')
         case 'linked-scenario': return t('agentPromptSourceLinked')
         case 'linked-scenario-missing': return t('agentPromptSourceMissing')
@@ -4769,19 +4856,12 @@ select.cdeck-input { cursor: pointer; }
       const [addSelections, setAddSelections] = useState({})
       const [scenarioId, setScenarioId] = useState('')
       const [promptScenarioId, setPromptScenarioId] = useState('')
-      const [toolPresetId, setToolPresetId] = useState('')
-      const [skillPresetId, setSkillPresetId] = useState('')
-      const [toolPresetName, setToolPresetName] = useState('')
-      const [skillPresetName, setSkillPresetName] = useState('')
-      const [promptPresetId, setPromptPresetId] = useState('')
-      const [promptPresetName, setPromptPresetName] = useState('')
-      const [assetBusy, setAssetBusy] = useState(false)
-      const [confirmAsset, setConfirmAsset] = useState(null)
       const [yamlOpen, setYamlOpen] = useState(false)
       const [yamlLoading, setYamlLoading] = useState(false)
       const [yamlText, setYamlText] = useState('')
       const [yamlError, setYamlError] = useState(null)
       const [yamlBusy, setYamlBusy] = useState(false)
+      const [yamlDirty, setYamlDirty] = useState(false)
       const [agentView, setAgentView] = useState('create')
       const [managed, setManaged] = useState([])
       const [managementWarnings, setManagementWarnings] = useState([])
@@ -4794,6 +4874,7 @@ select.cdeck-input { cursor: pointer; }
       const [deleteResult, setDeleteResult] = useState(null)
       const [editing, setEditing] = useState(null)
       const seqRef = useRef(0)
+      const yamlSeqRef = useRef(0)
 
       useEffect(() => {
         seqRef.current += 1
@@ -4818,19 +4899,12 @@ select.cdeck-input { cursor: pointer; }
         setAddSelections({})
         setScenarioId('')
         setPromptScenarioId('')
-        setToolPresetId('')
-        setSkillPresetId('')
-        setToolPresetName('')
-        setSkillPresetName('')
-        setPromptPresetId('')
-        setPromptPresetName('')
-        setAssetBusy(false)
-        setConfirmAsset(null)
         setYamlOpen(false)
         setYamlLoading(false)
         setYamlText('')
         setYamlError(null)
         setYamlBusy(false)
+        setYamlDirty(false)
         setSourceBusy(false)
         setAgentView('create')
         setManaged([])
@@ -4862,6 +4936,31 @@ select.cdeck-input { cursor: pointer; }
         return () => { seqRef.current += 1 }
       }, [sessionId, call])
 
+      useEffect(() => {
+        if (!yamlOpen || draft === null || yamlDirty || yamlBusy || !call) {
+          setYamlLoading(false)
+          return undefined
+        }
+        yamlSeqRef.current += 1
+        const seq = yamlSeqRef.current
+        let cancelled = false
+        setYamlLoading(true)
+        ;(async () => {
+          try {
+            const data = await call('agentPresetConfigYaml', { draft: cloneJson(draft) })
+            if (cancelled || yamlSeqRef.current !== seq) return
+            setYamlText(data && typeof data.yaml === 'string' ? data.yaml : '')
+            setYamlError(null)
+          } catch (failure) {
+            if (cancelled || yamlSeqRef.current !== seq) return
+            setYamlError(t('agentYamlSerializeFailed', { message: errorMessage(failure) }))
+          } finally {
+            if (!cancelled && yamlSeqRef.current === seq) setYamlLoading(false)
+          }
+        })()
+        return () => { cancelled = true; yamlSeqRef.current += 1 }
+      }, [yamlOpen, draft, yamlDirty, yamlBusy, call])
+
       const catalog = workspace && isPlainRecord(workspace.catalog)
         ? workspace.catalog
         : { version: 1, categories: [], groups: {}, features: [] }
@@ -4869,9 +4968,6 @@ select.cdeck-input { cursor: pointer; }
       const catalogCategories = Array.isArray(catalog.categories) ? catalog.categories : []
       const presets = workspace && Array.isArray(workspace.presets) ? workspace.presets : []
       const scenarios = workspace && Array.isArray(workspace.scenarios) ? workspace.scenarios : []
-      const assets = workspace && isPlainRecord(workspace.assets) ? workspace.assets : {}
-      const toolPresets = Array.isArray(assets.toolPresets) ? assets.toolPresets : []
-      const skillPresets = Array.isArray(assets.skillPresets) ? assets.skillPresets : []
       const workspaceTools = workspace && Array.isArray(workspace.tools) ? workspace.tools : []
       const workspaceSkills = workspace && Array.isArray(workspace.skills) ? workspace.skills : []
       const canInstall = workspace !== null && workspace.canInstall === true
@@ -4986,6 +5082,7 @@ select.cdeck-input { cursor: pointer; }
         setYamlLoading(false)
         setYamlText('')
         setYamlError(null)
+        setYamlDirty(false)
         setError(null)
         setNotice(null)
         setAddSelections({})
@@ -4995,7 +5092,6 @@ select.cdeck-input { cursor: pointer; }
         setSkillSearch('')
         setNewToolName('')
         setNewSkillName('')
-        setConfirmAsset(null)
         setDeletePreflight(null)
         setAgentView('manage')
         void loadManagement()
@@ -5034,7 +5130,7 @@ select.cdeck-input { cursor: pointer; }
           setYamlLoading(false)
           setYamlText('')
           setYamlError(null)
-          setConfirmAsset(null)
+          setYamlDirty(false)
           setAgentView('manage')
         } catch (failure) {
           setError(t('agentManageEditLoadFailed', { message: errorMessage(failure) }))
@@ -5102,10 +5198,10 @@ select.cdeck-input { cursor: pointer; }
           setAvailableTools(sortedUniqueNames(data && data.availableTools, { filterRunCode: true }))
           setAvailableSkills(sortedUniqueNames(data && data.availableSkills))
           setResult(null)
-          setConfirmAsset(null)
           setYamlOpen(false)
           setYamlError(null)
           setYamlText('')
+          setYamlDirty(false)
           setAddSelections({})
           setScenarioId('')
           setPromptScenarioId('')
@@ -5126,11 +5222,11 @@ select.cdeck-input { cursor: pointer; }
         setAvailableTools([])
         setAvailableSkills([])
         setResult(null)
-        setConfirmAsset(null)
         setYamlOpen(false)
         setYamlLoading(false)
         setYamlText('')
         setYamlError(null)
+        setYamlDirty(false)
         setError(null)
         setNotice(null)
         setAddSelections({})
@@ -5209,6 +5305,7 @@ select.cdeck-input { cursor: pointer; }
         if (draft === null || submitting) return
         const next = cloneJson(draft)
         next.allowedTools = sortedUniqueNames(list, { filterRunCode: true })
+        syncFeatureToolFieldToggles(next.plugins, catalog, new Set(next.allowedTools), null)
         setDraft(next)
       }
 
@@ -5255,14 +5352,27 @@ select.cdeck-input { cursor: pointer; }
       const applyScenarioPart = (scenario, part) => {
         if (draft === null || submitting || !scenario) return
         const next = cloneJson(draft)
+        if (!Array.isArray(next.plugins)) next.plugins = []
         const config = isPlainRecord(scenario.config) ? scenario.config : {}
+        const toolPool = knownToolPool()
+        const toolPoolSet = new Set(toolPool)
         if (part === 'tools' || part === 'all') {
           const disabled = new Set(Array.isArray(config.disabledTools) ? config.disabledTools : [])
-          next.allowedTools = knownToolPool().filter(name => !disabled.has(name))
+          next.allowedTools = sortedUniqueNames(toolPool.filter(name => !disabled.has(name)), { filterRunCode: true })
+          if (next.plugins.length === 0) {
+            const enabledSet = new Set(next.allowedTools)
+            const usedToolNames = new Set()
+            for (const feature of catalogFeatures) {
+              const templateTools = featureToolNames(feature.template, feature)
+              if (!templateTools.some(name => enabledSet.has(name))) continue
+              addFeatureInstance(next.plugins, feature, catalog, usedToolNames)
+            }
+          }
+          syncFeatureToolFieldToggles(next.plugins, catalog, new Set(next.allowedTools), toolPoolSet)
         }
         if (part === 'skills' || part === 'all') {
           const disabled = new Set(Array.isArray(config.disabledSkills) ? config.disabledSkills : [])
-          next.allowedSkills = knownSkillPool().filter(name => !disabled.has(name))
+          next.allowedSkills = sortedUniqueNames(knownSkillPool().filter(name => !disabled.has(name)))
         }
         if (part === 'prompt' || part === 'all') {
           next.prompt = isPlainRecord(config.prompt) ? cloneJson(config.prompt) : emptyPromptPolicy()
@@ -5271,96 +5381,6 @@ select.cdeck-input { cursor: pointer; }
         if (part === 'prompt' || part === 'all') setPromptSource('scenario')
         setError(null)
         setNotice(t('agentScenarioApplied', { name: scenario.name || scenario.id }))
-      }
-
-      const applyAssetPreset = (kind, asset, mode) => {
-        if (draft === null || submitting || !asset || !Array.isArray(asset.members)) return
-        const next = cloneJson(draft)
-        if (kind === 'tool') {
-          const members = sortedUniqueNames(asset.members, { filterRunCode: true })
-          next.allowedTools = mode === 'append'
-            ? sortedUniqueNames([...allowedTools, ...members], { filterRunCode: true })
-            : members
-        } else {
-          const members = sortedUniqueNames(asset.members)
-          next.allowedSkills = mode === 'append' ? sortedUniqueNames([...allowedSkills, ...members]) : members
-        }
-        setDraft(next)
-        setError(null)
-        setNotice(t('agentAssetApplied', { name: asset.name || asset.id }))
-      }
-
-      const saveFragmentPresetFor = async (kind) => {
-        if (assetBusy || submitting || draft === null) return
-        const rawName = kind === 'tool' ? toolPresetName : skillPresetName
-        const name = rawName.trim()
-        if (name.length === 0) {
-          setError(t('agentAssetNameRequired'))
-          return
-        }
-        setAssetBusy(true)
-        setError(null)
-        setNotice(null)
-        try {
-          const members = kind === 'tool' ? allowedTools : allowedSkills
-          const data = await call('saveFragmentPreset', { kind, name, members: cloneJson(members) })
-          const saved = data && data.asset
-          await refreshWorkspace()
-          if (saved && typeof saved.id === 'string') {
-            if (kind === 'tool') setToolPresetId(saved.id)
-            else setSkillPresetId(saved.id)
-          }
-          if (kind === 'tool') setToolPresetName('')
-          else setSkillPresetName('')
-          setNotice(t(kind === 'tool' ? 'agentToolPresetSaved' : 'agentSkillPresetSaved', { name }))
-        } catch (failure) {
-          setError(errorMessage(failure))
-        } finally {
-          setAssetBusy(false)
-        }
-      }
-
-      const deleteFragmentPresetAsset = async (kind, id) => {
-        if (assetBusy || submitting || typeof id !== 'string' || id.length === 0) return
-        setAssetBusy(true)
-        setError(null)
-        setNotice(null)
-        try {
-          await call('deleteFragmentPreset', { kind, id })
-          await refreshWorkspace()
-          if (kind === 'tool') setToolPresetId('')
-          else setSkillPresetId('')
-          setConfirmAsset(null)
-          setNotice(t('agentAssetDeleted'))
-        } catch (failure) {
-          setError(errorMessage(failure))
-        } finally {
-          setAssetBusy(false)
-        }
-      }
-
-      const savePromptPresetFor = async () => {
-        if (assetBusy || submitting || draft === null) return
-        const name = promptPresetName.trim()
-        if (name.length === 0) {
-          setError(t('agentAssetNameRequired'))
-          return
-        }
-        setAssetBusy(true)
-        setError(null)
-        setNotice(null)
-        try {
-          const data = await call('savePromptPreset', { name, prompt: cloneJson(draft.prompt) })
-          await refreshWorkspace()
-          const scenario = data && data.scenario
-          if (scenario && typeof scenario.id === 'string') setPromptPresetId(scenario.id)
-          setPromptPresetName('')
-          setNotice(t('agentPromptPresetSaved', { name }))
-        } catch (failure) {
-          setError(errorMessage(failure))
-        } finally {
-          setAssetBusy(false)
-        }
       }
 
       const useCurrentPrompt = () => {
@@ -5381,25 +5401,31 @@ select.cdeck-input { cursor: pointer; }
         setNotice(t('agentPromptCleared'))
       }
 
-      const openYaml = async () => {
+      const closeYaml = () => {
+        yamlSeqRef.current += 1
+        setYamlOpen(false)
+        setYamlDirty(false)
+        setYamlLoading(false)
+        setYamlError(null)
+      }
+
+      const openYaml = () => {
+        if (draft === null || submitting) return
         if (yamlOpen) {
-          setYamlOpen(false)
-          setYamlError(null)
+          closeYaml()
           return
         }
-        if (draft === null || submitting || yamlLoading) return
         setYamlOpen(true)
-        setYamlLoading(true)
+        setYamlDirty(false)
         setYamlError(null)
-        setYamlText('')
-        try {
-          const data = await call('agentPresetComposeYaml', { plugins: cloneJson(draft.plugins) })
-          setYamlText(data && typeof data.yaml === 'string' ? data.yaml : '')
-        } catch (failure) {
-          setYamlError(t('agentYamlSerializeFailed', { message: errorMessage(failure) }))
-        } finally {
-          setYamlLoading(false)
-        }
+      }
+
+      const resetYamlToCurrent = () => {
+        if (draft === null || yamlBusy) return
+        yamlSeqRef.current += 1
+        setYamlDirty(false)
+        setYamlError(null)
+        setYamlLoading(false)
       }
 
       const applyYaml = async () => {
@@ -5407,19 +5433,18 @@ select.cdeck-input { cursor: pointer; }
         setYamlBusy(true)
         setYamlError(null)
         try {
-          const data = await call('agentPresetParseYaml', { yaml: yamlText })
-          const plugins = data && Array.isArray(data.plugins) ? cloneJson(data.plugins) : null
-          if (plugins === null) throw new Error(t('agentYamlInvalid'))
-          const next = cloneJson(draft)
-          next.plugins = plugins
-          const afterTools = providedToolNames(scanFeatureInstances(next.plugins, catalog))
-          next.allowedTools = sortedUniqueNames([...allowedTools, ...afterTools], { filterRunCode: true })
-          setDraft(next)
-          setYamlOpen(false)
+          const data = await call('agentPresetParseConfigYaml', { yaml: yamlText })
+          const nextDraft = data && isPlainRecord(data.draft) ? cloneJson(data.draft) : null
+          if (nextDraft === null) throw new Error(t('agentYamlInvalid'))
+          setDraft(nextDraft)
+          setYamlText(data && typeof data.yaml === 'string' ? data.yaml : '')
+          setYamlDirty(false)
+          setPromptSource('yaml')
           setYamlError(null)
           setError(null)
           setNotice(t('agentYamlApplied'))
         } catch (failure) {
+          setYamlDirty(true)
           setYamlError(t('agentYamlParseFailed', { message: errorMessage(failure) }))
         } finally {
           setYamlBusy(false)
@@ -5463,6 +5488,7 @@ select.cdeck-input { cursor: pointer; }
               name: typeof base.name === 'string' ? base.name : trimmedName,
             })
             setYamlOpen(false)
+            setYamlDirty(false)
             await loadManagement()
           } catch (failure) {
             if (failure && failure.code === 'PRESET_CHANGED') {
@@ -5499,6 +5525,7 @@ select.cdeck-input { cursor: pointer; }
           const data = await call('createAgentPresetV2', { draft: next })
           setResult(data)
           setYamlOpen(false)
+          setYamlDirty(false)
         } catch (failure) {
           setError(errorMessage(failure))
         } finally {
@@ -5516,6 +5543,7 @@ select.cdeck-input { cursor: pointer; }
         setYamlOpen(false)
         setYamlText('')
         setYamlError(null)
+        setYamlDirty(false)
         setError(null)
         setNotice(null)
         setAddSelections({})
@@ -5529,12 +5557,18 @@ select.cdeck-input { cursor: pointer; }
         const raw = Object.prototype.hasOwnProperty.call(config, field.key) ? config[field.key] : undefined
         const fieldId = 'cdeck-agentpreset-field-' + feature.id + '-' + instance.path.join('-') + '-' + field.key
         const labelText = fieldLabelText(t, field.key)
+        const description = fieldDescriptionText(t, field.key)
         const readOnlyNode = (message) => h('div', {
           className: 'cdeck-agentpreset-readonly', 'data-feature': feature.id, 'data-field': field.key,
         }, message)
         const wrap = (control) => h('div', { key: field.key, className: 'cdeck-agentpreset-field' },
           h('label', { className: 'cdeck-scenario-label', htmlFor: fieldId }, labelText),
-          control)
+          control,
+          description.length > 0
+            ? h('div', {
+                className: 'cdeck-scenario-form-hint cdeck-agentpreset-field-desc', 'data-field-desc': field.key,
+              }, description)
+            : null)
         const commit = (value) => updateFeatureField(instance.path, field, value)
         const attrs = {
           'data-feature': feature.id, 'data-field': field.key, id: fieldId, disabled: submitting,
@@ -5839,109 +5873,6 @@ select.cdeck-input { cursor: pointer; }
             }, t('agentScenarioApplyAll'))))
       }
 
-      const renderFragmentAssetBlock = (kind) => {
-        const isTool = kind === 'tool'
-        const list = isTool ? toolPresets : skillPresets
-        const selectedId = isTool ? toolPresetId : skillPresetId
-        const setSelectedId = isTool ? setToolPresetId : setSkillPresetId
-        const name = isTool ? toolPresetName : skillPresetName
-        const setName = isTool ? setToolPresetName : setSkillPresetName
-        const selected = list.find(item => item.id === selectedId) || null
-        const confirming = confirmAsset !== null && confirmAsset.kind === kind && confirmAsset.id === selectedId
-        const apply = (mode) => {
-          if (selected !== null) applyAssetPreset(kind, selected, mode)
-        }
-        return h('div', { key: kind + '-presets', className: 'cdeck-agentpreset-asset-block' },
-          h('div', { className: 'cdeck-agentpreset-subtitle' },
-            t(isTool ? 'agentToolPresetsTitle' : 'agentSkillPresetsTitle')),
-          h('div', { className: 'cdeck-agentpreset-inline' },
-            h('select', {
-              id: 'cdeck-agentpreset-' + kind + '-preset', className: 'cdeck-scenario-input', value: selectedId,
-              disabled: submitting, onChange: (event) => setSelectedId(event.target.value),
-            },
-              h('option', { value: '' }, t('agentAssetSelectPlaceholder')),
-              list.map(item => h('option', { key: item.id, value: item.id }, item.name || item.id))),
-            h('button', {
-              type: 'button', className: 'cdeck-scenario-btn', 'data-asset': kind + '-replace',
-              disabled: submitting || assetBusy || selected === null, onClick: () => apply('replace'),
-            }, t('agentAssetReplace')),
-            h('button', {
-              type: 'button', className: 'cdeck-scenario-btn', 'data-asset': kind + '-append',
-              disabled: submitting || assetBusy || selected === null, onClick: () => apply('append'),
-            }, t('agentAssetAppend')),
-            h('button', {
-              type: 'button', className: 'cdeck-scenario-btn cdeck-scenario-btn--delete',
-              'data-asset': kind + '-delete', disabled: submitting || assetBusy || selected === null,
-              onClick: () => setConfirmAsset({ kind, id: selectedId }),
-            }, t('agentAssetDelete'))),
-          confirming
-            ? h('div', { className: 'cdeck-scenario-confirm' },
-                h('div', { className: 'cdeck-scenario-confirm-actions' },
-                  h('button', {
-                    type: 'button', className: 'cdeck-scenario-btn', disabled: assetBusy,
-                    onClick: () => setConfirmAsset(null),
-                  }, t('cancel')),
-                  h('button', {
-                    type: 'button', className: 'cdeck-scenario-btn cdeck-scenario-btn--danger',
-                    'data-asset': kind + '-confirm-delete', disabled: assetBusy,
-                    onClick: () => deleteFragmentPresetAsset(kind, selectedId),
-                  }, assetBusy ? h(Spinner, { size: 11 }) : h(TrashIcon, { size: 12 }),
-                    t('agentAssetConfirmDelete'))))
-            : null,
-          h('div', { className: 'cdeck-agentpreset-inline' },
-            h('input', {
-              id: 'cdeck-agentpreset-' + kind + '-preset-name', className: 'cdeck-scenario-input', type: 'text',
-              value: name, maxLength: 80, disabled: submitting || assetBusy,
-              placeholder: t('agentAssetNamePlaceholder'),
-              onChange: (event) => setName(event.target.value),
-            }),
-            h('button', {
-              type: 'button', id: 'cdeck-agentpreset-save-' + kind + '-preset', className: 'cdeck-scenario-btn',
-              disabled: submitting || assetBusy || name.trim().length === 0,
-              onClick: () => saveFragmentPresetFor(kind),
-            }, t(isTool ? 'agentSaveToolPreset' : 'agentSaveSkillPreset'))))
-      }
-
-      const renderPromptPresetBlock = () => {
-        const promptScenarios = scenarios.filter(scenario => (scenario.kind || 'full') === 'prompt')
-        const selected = promptScenarios.find(scenario => scenario.id === promptPresetId) || null
-        return h('div', { className: 'cdeck-agentpreset-asset-block' },
-          h('div', { className: 'cdeck-agentpreset-subtitle' }, t('agentPromptPresetsTitle')),
-          h('div', { className: 'cdeck-agentpreset-inline' },
-            h('select', {
-              id: 'cdeck-agentpreset-prompt-preset', className: 'cdeck-scenario-input', value: promptPresetId,
-              disabled: submitting, onChange: (event) => setPromptPresetId(event.target.value),
-            },
-              h('option', { value: '' }, t('agentPromptPresetSelectPlaceholder')),
-              promptScenarios.map(scenario => h('option', { key: scenario.id, value: scenario.id },
-                scenario.name || scenario.id))),
-            h('button', {
-              type: 'button', id: 'cdeck-agentpreset-load-prompt-preset', className: 'cdeck-scenario-btn',
-              disabled: submitting || selected === null,
-              onClick: () => {
-                if (selected !== null) applyScenarioPart(selected, 'prompt')
-              },
-            }, t('agentPromptPresetLoad'))),
-          h('div', { className: 'cdeck-agentpreset-inline' },
-            h('input', {
-              id: 'cdeck-agentpreset-prompt-preset-name', className: 'cdeck-scenario-input', type: 'text',
-              value: promptPresetName, maxLength: 80, disabled: submitting || assetBusy,
-              placeholder: t('agentPromptPresetNamePlaceholder'),
-              onChange: (event) => setPromptPresetName(event.target.value),
-            }),
-            h('button', {
-              type: 'button', id: 'cdeck-agentpreset-save-prompt-preset', className: 'cdeck-scenario-btn',
-              disabled: submitting || assetBusy || promptPresetName.trim().length === 0,
-              onClick: savePromptPresetFor,
-            }, t('agentSavePromptPreset'))))
-      }
-
-      const renderAssetsSection = () => h('section', { className: 'cdeck-agentpreset-section' },
-        h('div', { className: 'cdeck-agentpreset-section-title' }, t('agentAssetsSectionTitle')),
-        renderFragmentAssetBlock('tool'),
-        renderFragmentAssetBlock('skill'),
-        renderPromptPresetBlock())
-
       const renderPromptSection = () => {
         const selectedPromptScenario = scenarios.find(scenario => scenario.id === promptScenarioId) || null
         const hasCurrentPrompt = workspace !== null && isPlainRecord(workspace.currentPrompt)
@@ -5992,39 +5923,48 @@ select.cdeck-input { cursor: pointer; }
         h('div', { className: 'cdeck-agentpreset-actions' },
           h('button', {
             type: 'button', id: 'cdeck-agentpreset-yaml-toggle', className: 'cdeck-scenario-btn',
-            disabled: submitting || yamlLoading, onClick: openYaml,
-          }, yamlLoading ? h(Spinner, { size: 12 }) : null,
-            yamlOpen ? t('agentYamlHide') : t('agentYamlOpen'))),
+            disabled: submitting || yamlBusy, onClick: openYaml,
+          }, yamlOpen ? t('agentYamlHide') : t('agentYamlOpen'))),
         yamlOpen
           ? h('div', { className: 'cdeck-agentpreset-yaml' },
               yamlLoading
                 ? h('div', { className: 'cdeck-agentpreset-loading', role: 'status' },
                     h(Spinner, { size: 12 }), t('agentYamlLoading'))
-                : h(React.Fragment, null,
-                    h('textarea', {
-                      id: 'cdeck-agentpreset-yaml-text',
-                      className: 'cdeck-scenario-input cdeck-agentpreset-textarea cdeck-agentpreset-yaml-text',
-                      rows: 14, spellCheck: false, value: yamlText, disabled: yamlBusy,
-                      onChange: (event) => setYamlText(event.target.value),
-                    }),
-                    yamlError
-                      ? h('div', { role: 'alert', className: 'cdeck-scenario-error' },
-                          h('span', { className: 'cdeck-scenario-error-icon' }, h(AlertIcon, { size: 14 })),
-                          h('span', null, yamlError))
-                      : null,
-                    h('div', { className: 'cdeck-agentpreset-actions' },
-                      h('button', {
-                        type: 'button', className: 'cdeck-scenario-btn', disabled: yamlBusy,
-                        onClick: () => {
-                          setYamlOpen(false)
-                          setYamlError(null)
-                        },
-                      }, t('cancel')),
-                      h('button', {
-                        type: 'button', id: 'cdeck-agentpreset-yaml-apply',
-                        className: 'cdeck-scenario-btn cdeck-scenario-btn--primary', disabled: yamlBusy,
-                        onClick: applyYaml,
-                      }, yamlBusy ? h(Spinner, { size: 12 }) : null, t('agentYamlApply')))))
+                : null,
+              h('textarea', {
+                id: 'cdeck-agentpreset-yaml-text',
+                className: 'cdeck-scenario-input cdeck-agentpreset-textarea cdeck-agentpreset-yaml-text',
+                rows: 14, spellCheck: false, value: yamlText, disabled: yamlBusy,
+                onChange: (event) => {
+                  setYamlText(event.target.value)
+                  setYamlDirty(true)
+                  setYamlError(null)
+                },
+              }),
+              yamlDirty
+                ? h('div', {
+                    id: 'cdeck-agentpreset-yaml-dirty', className: 'cdeck-scenario-form-hint', role: 'status',
+                  }, t('agentYamlDirtyHint'))
+                : null,
+              yamlError
+                ? h('div', { role: 'alert', className: 'cdeck-scenario-error' },
+                    h('span', { className: 'cdeck-scenario-error-icon' }, h(AlertIcon, { size: 14 })),
+                    h('span', null, yamlError))
+                : null,
+              h('div', { className: 'cdeck-agentpreset-actions' },
+                h('button', {
+                  type: 'button', id: 'cdeck-agentpreset-yaml-reset', className: 'cdeck-scenario-btn',
+                  disabled: yamlBusy || submitting, onClick: resetYamlToCurrent,
+                }, t('agentYamlReset')),
+                h('button', {
+                  type: 'button', className: 'cdeck-scenario-btn', disabled: yamlBusy || submitting,
+                  onClick: closeYaml,
+                }, t('cancel')),
+                h('button', {
+                  type: 'button', id: 'cdeck-agentpreset-yaml-apply',
+                  className: 'cdeck-scenario-btn cdeck-scenario-btn--primary',
+                  disabled: yamlBusy || submitting, onClick: applyYaml,
+                }, yamlBusy ? h(Spinner, { size: 12 }) : null, t('agentYamlApply'))))
           : null)
 
       const renderSaveSection = () => {
@@ -6202,7 +6142,8 @@ select.cdeck-input { cursor: pointer; }
                   if (editMode) return
                   updateBasic('presetId', event.target.value)
                 },
-              })),
+              }),
+              h('div', { className: 'cdeck-scenario-form-hint' }, t('agentPresetIdHint'))),
             editMode
               ? h('div', { className: 'cdeck-agentpreset-field' },
                   h('label', { className: 'cdeck-scenario-label', htmlFor: 'cdeck-agentpreset-edit-package' },
@@ -6219,7 +6160,8 @@ select.cdeck-input { cursor: pointer; }
                 value: typeof draft.name === 'string' ? draft.name : '',
                 maxLength: 80, disabled: submitting, placeholder: t('agentPresetNamePlaceholder'),
                 onChange: (event) => updateBasic('name', event.target.value),
-              })),
+              }),
+              h('div', { className: 'cdeck-scenario-form-hint' }, t('agentPresetNameHint'))),
             h('div', { className: 'cdeck-agentpreset-field' },
               h('label', { className: 'cdeck-scenario-label', htmlFor: 'cdeck-agentpreset-v2-description' },
                 t('agentPresetDescription')),
@@ -6228,7 +6170,9 @@ select.cdeck-input { cursor: pointer; }
                 value: typeof draft.description === 'string' ? draft.description : '',
                 maxLength: 400, disabled: submitting, placeholder: t('agentPresetDescriptionPlaceholder'),
                 onChange: (event) => updateBasic('description', event.target.value),
-              }))),
+              }),
+              h('div', { className: 'cdeck-scenario-form-hint' }, t('agentPresetDescriptionHint')))),
+          renderScenarioSection(),
           h('section', { className: 'cdeck-agentpreset-section' },
             h('div', { className: 'cdeck-agentpreset-section-title' }, t('agentFeaturesSectionTitle')),
             h('div', { className: 'cdeck-scenario-form-hint' }, t('agentFeaturesSectionHint')),
@@ -6239,8 +6183,6 @@ select.cdeck-input { cursor: pointer; }
             h('div', { className: 'cdeck-agentpreset-whitelist' },
               renderWhitelistColumn('tool'),
               renderWhitelistColumn('skill'))),
-          renderScenarioSection(),
-          renderAssetsSection(),
           renderPromptSection(),
           renderYamlSection(),
           renderSaveSection())

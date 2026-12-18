@@ -246,8 +246,8 @@ test('edit source and HMR update keep the preset id and update the default setti
   await emitAgentCreated(fresh)
   const freshSnapshot = await call('snapshot', { sessionId: 's2' })
   assert.equal(freshSnapshot.prompt.sections.find(section => section.name === 'core').text, 'Updated prompt.')
-  assert.deepEqual(freshSnapshot.active.disabledTools, ['write'])
-  assert.deepEqual(freshSnapshot.active.disabledSkills, ['alpha'])
+  assert.deepEqual(freshSnapshot.active.disabledTools, [])
+  assert.deepEqual(freshSnapshot.active.disabledSkills, [])
   const management = await call('agentPresetManagement', {})
   assert.equal(management.managed.length, 1)
   assert.equal(management.managed[0].name, 'Review V2 Updated')
@@ -415,7 +415,7 @@ test('no-HMR update stages defaults and draft until restart maintenance runs', a
   await emitAgentCreated(beforeRestart)
   let snap = await call('snapshot', { sessionId: 'before-restart' })
   assert.equal(snap.prompt.sections.find(section => section.name === 'core').text, 'Review prompt.')
-  assert.deepEqual(snap.active.disabledTools, ['bash', 'write'])
+  assert.deepEqual(snap.active.disabledTools, [])
   await host.runPresetMaintenance()
   assert.equal(host.maintenance.length, 0)
   // After the restart point, new sessions use the saved defaults.
@@ -424,8 +424,8 @@ test('no-HMR update stages defaults and draft until restart maintenance runs', a
   await emitAgentCreated(afterRestart)
   snap = await call('snapshot', { sessionId: 'after-restart' })
   assert.equal(snap.prompt.sections.find(section => section.name === 'core').text, 'Staged prompt.')
-  assert.deepEqual(snap.active.disabledTools, ['write'])
-  assert.deepEqual(snap.active.disabledSkills, ['beta'])
+  assert.deepEqual(snap.active.disabledTools, [])
+  assert.deepEqual(snap.active.disabledSkills, [])
 })
 
 test('HMR update stages instead of replacing a preset that a live session is using', async (t) => {

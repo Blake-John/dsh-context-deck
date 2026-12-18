@@ -1165,11 +1165,105 @@ test('agent pane builds a preset from blank with a subagent feature and saves th
   assert.match(text, /Agent 预设已创建/)
   assert.match(text, /代码审查/)
   assert.match(text, /dsh-context-deck-preset-code-review/)
-  assert.match(text, /默认设置：3 个工具、1 个技能及系统提示已随预设保存/)
+  assert.match(text, /可用工具：3 个、可用技能：1 个及默认提示已随预设保存/)
   assert.doesNotMatch(text, /提示场景/)
   assert.match(text, /当前会话未切换/)
   assert.match(text, /请在新会话的模式选择器中选择该预设/)
   assert.ok(findButton(tree, '新建另一个'))
+})
+
+test('agent pane imports a scenario into configured tools, feature fields, prompt, and synced YAML', async () => {
+  const prompt = {
+    overrides: { core: { text: 'Scene prompt.', interpolate: false } },
+    disabled: [], custom: [], order: null,
+  }
+  const workspace = makePresetWorkspace({
+    scenarios: [{
+      id: 'scene-full', name: '写代码', kind: 'full',
+      config: { disabledTools: ['write'], disabledSkills: ['review'], prompt },
+    }],
+  })
+  let submitted = null
+  const mounted = mountAgentPane({
+    call: async (method, payload) => {
+      if (method === 'agentPresetWorkspace') return workspace
+      if (method === 'agentPresetSource') return makeBlankSource()
+      if (method === 'agentPresetConfigYaml') {
+        const lines = payload.draft.allowedTools.map(name => `  - ${name}`).join('\n')
+        return { yaml: `allowedTools:\n${lines}\n` }
+      }
+      if (method === 'createAgentPresetV2') {
+        submitted = payload.draft
+        return {
+          presetId: payload.draft.presetId,
+          name: payload.draft.name,
+          packageName: 'dsh-context-deck-preset-' + payload.draft.presetId,
+          defaultToolCount: payload.draft.allowedTools.length,
+          defaultSkillCount: payload.draft.allowedSkills.length,
+          application: 'applied',
+        }
+      }
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await mounted.settle()
+  await findButton(mounted.tree(), '空白创建').props.onClick()
+  await mounted.settle()
+  let tree = mounted.tree()
+  let text = textOf(tree)
+  assert.ok(text.indexOf('从场景导入配置') < text.indexOf('功能与插件组合'))
+  assert.ok(text.indexOf('从场景导入配置') < text.indexOf('预设可用的工具与技能'))
+
+  nodeById(tree, 'cdeck-agentpreset-scenario').props.onChange({ target: { value: 'scene-full' } })
+  tree = mounted.tree()
+  await nodeById(tree, 'cdeck-agentpreset-scenario-all').props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  text = textOf(tree)
+  assert.match(text, /已从场景「写代码」导入工具、技能和提示配置/)
+  assert.equal(findToolCheckbox(tree, 'write').props.checked, false)
+  assert.equal(findToolCheckbox(tree, 'read').props.checked, true)
+  assert.equal(findToolCheckbox(tree, 'bash').props.checked, true)
+  assert.equal(findSkillCheckbox(tree, 'review').props.checked, false)
+  assert.equal(findSkillCheckbox(tree, 'filesystem').props.checked, true)
+  // Blank source auto-builds known feature cards from the imported tools.
+  assert.ok(nodesWithProp(tree, 'data-feature-id', 'tool-fs').length > 0)
+  assert.ok(nodesWithProp(tree, 'data-feature-id', 'tool-bash').length > 0)
+  assert.equal(findFieldControl(tree, 'tool-fs', 'read').props.checked, true)
+  assert.equal(findFieldControl(tree, 'tool-fs', 'readImage').props.checked, true)
+  assert.equal(findFieldControl(tree, 'tool-fs', 'write').props.checked, false)
+  assert.match(text, /提示来源：已加载场景/)
+  // Field descriptions are visible beside their controls.
+  assert.ok(nodesWithProp(tree, 'data-field-desc', 'write').length > 0)
+  assert.match(text, /启用文件写入工具 write。/)
+
+  // Manual tool toggles keep mapped feature fields consistent.
+  findToolCheckbox(tree, 'read').props.onChange({ target: { checked: false } })
+  tree = mounted.tree()
+  assert.equal(findFieldControl(tree, 'tool-fs', 'read').props.checked, false)
+
+  // Opening YAML renders the current capability and composition.
+  await nodeById(tree, 'cdeck-agentpreset-yaml-toggle').props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  const yaml = nodeById(tree, 'cdeck-agentpreset-yaml-text').props.value
+  assert.match(yaml, /^allowedTools:$/m)
+  assert.match(yaml, /^  - bash$/m)
+  assert.doesNotMatch(yaml, /^  - write$/m)
+  assert.doesNotMatch(yaml, /^  - read$/m)
+
+  nodeById(tree, 'cdeck-agentpreset-v2-name').props.onChange({ target: { value: '场景配置' } })
+  tree = mounted.tree()
+  await nodeById(tree, 'cdeck-agentpreset-save').props.onClick()
+  await mounted.settle()
+  assert.ok(submitted)
+  assert.equal(submitted.allowedTools.includes('write'), false)
+  assert.equal(submitted.allowedTools.includes('read'), false)
+  assert.equal(submitted.allowedTools.includes('bash'), true)
+  assert.deepEqual([...submitted.allowedSkills], ['filesystem'])
+  assert.equal(submitted.prompt.overrides.core.text, 'Scene prompt.')
+  assert.ok(submitted.plugins.some(entry => entry.id === 'tool-fs' && entry.config.write === false))
+  assert.ok(submitted.plugins.some(entry => entry.id === 'tool-fs' && entry.config.read === false))
 })
 
 test('agent pane reports a restart-required install and warns when an existing ID is taken', async () => {
@@ -1294,7 +1388,7 @@ function collectOptions(tree) {
   return nodes.filter(node => node.type === 'option')
 }
 
-test('agent pane serializes and applies advanced YAML and keeps the editor open on parse failure', async () => {
+test('agent pane live-syncs full configuration YAML, applies edits, and keeps the editor open on failure', async () => {
   const bashEntry = { id: 'tool-bash', name: '@deepseek-ai/dsh-tool-bash' }
   const fsEntry = { id: 'tool-fs', name: '@deepseek-ai/dsh-tool-fs' }
   const draft = {
@@ -1310,16 +1404,27 @@ test('agent pane serializes and applies advanced YAML and keeps the editor open 
   }
   let parseAttempts = 0
   const mounted = mountAgentPane({
-    call: async (method) => {
+    call: async (method, payload) => {
       if (method === 'agentPresetWorkspace') return makePresetWorkspace()
       if (method === 'agentPresetSource') {
         return { suggestedPresetId: 'deck-yaml', promptSource: 'empty', warnings: [], availableTools: ['bash'], availableSkills: [], draft }
       }
-      if (method === 'agentPresetComposeYaml') return { yaml: '- id: tool-bash\n  name: "@deepseek-ai/dsh-tool-bash"\n' }
-      if (method === 'agentPresetParseYaml') {
+      if (method === 'agentPresetConfigYaml') {
+        const pluginLines = payload.draft.plugins.map(entry => `  - ${entry.id}`).join('\n')
+        const toolLines = payload.draft.allowedTools.map(name => `  - ${name}`).join('\n')
+        return {
+          yaml: `presetId: "${payload.draft.presetId}"\nname: "${payload.draft.name}"\nallowedTools:\n${toolLines}\nplugins:\n${pluginLines}\n`,
+        }
+      }
+      if (method === 'agentPresetParseConfigYaml') {
         parseAttempts += 1
-        if (parseAttempts === 1) return { plugins: [bashEntry, fsEntry] }
-        throw new Error('composition YAML has duplicate id "tool-bash"')
+        if (parseAttempts === 1) {
+          return {
+            draft: { ...draft, plugins: [bashEntry, fsEntry], allowedTools: ['bash', 'read', 'write'] },
+            yaml: 'presetId: "deck-yaml"\n',
+          }
+        }
+        throw new Error('configuration YAML has duplicate id "tool-bash"')
       }
       throw new Error('unexpected call: ' + method)
     },
@@ -1331,29 +1436,55 @@ test('agent pane serializes and applies advanced YAML and keeps the editor open 
   await nodeById(tree, 'cdeck-agentpreset-yaml-toggle').props.onClick()
   await mounted.settle()
   tree = mounted.tree()
-  assert.deepEqual(plain(mounted.calls.find(call => call.method === 'agentPresetComposeYaml').payload), {
-    plugins: [bashEntry],
-  })
+  const composeCall = mounted.calls.find(call => call.method === 'agentPresetConfigYaml')
+  assert.deepEqual(plain(composeCall.payload.draft.plugins), [bashEntry])
+  assert.deepEqual(plain(composeCall.payload.draft.allowedTools), ['bash'])
+  assert.deepEqual(plain(composeCall.payload.draft.prompt), draft.prompt)
   const yamlText = nodeById(tree, 'cdeck-agentpreset-yaml-text')
+  assert.match(yamlText.props.value, /presetId: "deck-yaml"/)
   assert.match(yamlText.props.value, /tool-bash/)
+  assert.match(yamlText.props.value, /^  - tool-bash$/m)
+  assert.match(yamlText.props.value, /^allowedTools:$/m)
+
+  // Structured changes while YAML is clean trigger a live re-sync.
+  findToolCheckbox(tree, 'bash').props.onChange({ target: { checked: false } })
+  await mounted.settle()
+  tree = mounted.tree()
+  const syncedCall = mounted.calls.filter(call => call.method === 'agentPresetConfigYaml').at(-1)
+  assert.deepEqual(plain(syncedCall.payload.draft.allowedTools), [])
+  const syncedYaml = nodeById(tree, 'cdeck-agentpreset-yaml-text').props.value
+  assert.match(syncedYaml, /^allowedTools:$/m)
+  assert.doesNotMatch(syncedYaml, /^  - bash$/m)
+  assert.match(syncedYaml, /^plugins:$/m)
+
+  // User edits mark the editor dirty and are not overwritten by sync.
+  nodeById(tree, 'cdeck-agentpreset-yaml-text').props.onChange({ target: { value: 'presetId: "deck-yaml"\nname: "Edited"\n' } })
+  await mounted.settle()
+  tree = mounted.tree()
+  assert.match(textOf(tree), /YAML 有尚未应用的修改/)
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-yaml-text').props.value, 'presetId: "deck-yaml"\nname: "Edited"\n')
+
   await nodeById(tree, 'cdeck-agentpreset-yaml-apply').props.onClick()
   await mounted.settle()
   tree = mounted.tree()
-  assert.deepEqual(plain(mounted.calls.find(call => call.method === 'agentPresetParseYaml').payload), {
-    yaml: yamlText.props.value,
+  assert.deepEqual(plain(mounted.calls.find(call => call.method === 'agentPresetParseConfigYaml').payload), {
+    yaml: 'presetId: "deck-yaml"\nname: "Edited"\n',
   })
-  assert.equal(nodeById(tree, 'cdeck-agentpreset-yaml-text'), undefined)
+  // YAML stays open and re-syncs from the applied structured draft.
+  await mounted.settle()
+  tree = mounted.tree()
+  assert.ok(nodeById(tree, 'cdeck-agentpreset-yaml-text'))
+  assert.match(nodeById(tree, 'cdeck-agentpreset-yaml-text').props.value, /tool-fs/)
   assert.equal(findToolCheckbox(tree, 'bash').props.checked, true)
   assert.equal(findToolCheckbox(tree, 'read').props.checked, true)
   assert.equal(findToolCheckbox(tree, 'write').props.checked, true)
+  assert.match(textOf(tree), /已应用当前配置 YAML/)
 
-  await nodeById(tree, 'cdeck-agentpreset-yaml-toggle').props.onClick()
-  await mounted.settle()
-  tree = mounted.tree()
+  // Parse/validation failures keep the editor open.
   await nodeById(tree, 'cdeck-agentpreset-yaml-apply').props.onClick()
   await mounted.settle()
   tree = mounted.tree()
-  assert.match(textOf(tree), /解析 YAML 失败：composition YAML has duplicate id "tool-bash"/)
+  assert.match(textOf(tree), /解析 YAML 失败：configuration YAML has duplicate id "tool-bash"/)
   assert.ok(nodeById(tree, 'cdeck-agentpreset-yaml-text'))
 })
 
@@ -1480,69 +1611,33 @@ test('agent pane adds another multi-instance feature into the existing group wit
   assert.deepEqual(sent.allowedTools, ['list_subagent_models', 'subagent', 'subagent-2'])
 })
 
-test('agent pane loads, saves, and deletes tool presets while keeping the draft', async () => {
-  const assets = {
-    toolPresets: [{ id: 'tool-preset-1', name: 'Baseline tools', members: ['read', 'bash'] }],
-    skillPresets: [{ id: 'skill-preset-1', name: 'Core skills', members: ['filesystem'] }],
-  }
+test('agent pane omits the legacy asset library while keeping scenario import and YAML', async () => {
   const mounted = mountAgentPane({
-    call: async (method, payload) => {
-      if (method === 'agentPresetWorkspace') {
-        return makePresetWorkspace({ assets: JSON.parse(JSON.stringify(assets)) })
-      }
+    call: async (method) => {
+      if (method === 'agentPresetWorkspace') return makePresetWorkspace()
       if (method === 'agentPresetSource') return makeBlankSource()
-      if (method === 'saveFragmentPreset') {
-        const asset = { id: 'tool-preset-2', name: payload.name, members: payload.members }
-        assets.toolPresets.push(asset)
-        return { asset }
-      }
-      if (method === 'deleteFragmentPreset') {
-        assets.toolPresets = assets.toolPresets.filter(asset => asset.id !== payload.id)
-        return { deleted: payload.id }
-      }
       throw new Error('unexpected call: ' + method)
     },
   })
   await mounted.settle()
   await findButton(mounted.tree(), '空白创建').props.onClick()
   await mounted.settle()
-  let tree = mounted.tree()
-  nodeById(tree, 'cdeck-agentpreset-v2-name').props.onChange({ target: { value: 'Keep Me' } })
-  tree = mounted.tree()
-  nodeById(tree, 'cdeck-agentpreset-tool-preset').props.onChange({ target: { value: 'tool-preset-1' } })
-  tree = mounted.tree()
-  const replace = nodesWithProp(tree, 'data-asset', 'tool-replace').find(node => node.type === 'button')
-  assert.equal(replace.props.disabled, false)
-  await replace.props.onClick()
-  tree = mounted.tree()
-  assert.equal(findToolCheckbox(tree, 'read').props.checked, true)
-  assert.equal(findToolCheckbox(tree, 'bash').props.checked, true)
-  assert.equal(findToolCheckbox(tree, 'write').props.checked, false)
-  assert.equal(nodeById(tree, 'cdeck-agentpreset-v2-name').props.value, 'Keep Me')
-
-  nodeById(tree, 'cdeck-agentpreset-tool-preset-name').props.onChange({ target: { value: ' My tools ' } })
-  tree = mounted.tree()
-  await nodeById(tree, 'cdeck-agentpreset-save-tool-preset').props.onClick()
-  await mounted.settle()
-  tree = mounted.tree()
-  const saveCall = mounted.calls.find(call => call.method === 'saveFragmentPreset')
-  assert.deepEqual(plain(saveCall.payload), { kind: 'tool', name: 'My tools', members: ['bash', 'read'] })
-  assert.equal(mounted.calls.filter(call => call.method === 'agentPresetWorkspace').length, 2)
-  assert.equal(nodeById(tree, 'cdeck-agentpreset-tool-preset').props.value, 'tool-preset-2')
-  assert.equal(nodeById(tree, 'cdeck-agentpreset-v2-name').props.value, 'Keep Me')
-
-  const remove = nodesWithProp(tree, 'data-asset', 'tool-delete').find(node => node.type === 'button')
-  await remove.props.onClick()
-  tree = mounted.tree()
-  const confirm = nodesWithProp(tree, 'data-asset', 'tool-confirm-delete').find(node => node.type === 'button')
-  assert.ok(confirm)
-  await confirm.props.onClick()
-  await mounted.settle()
-  const deleteCall = mounted.calls.find(call => call.method === 'deleteFragmentPreset')
-  assert.deepEqual(plain(deleteCall.payload), { kind: 'tool', id: 'tool-preset-2' })
-  assert.equal(mounted.calls.filter(call => call.method === 'agentPresetWorkspace').length, 3)
-  tree = mounted.tree()
-  assert.equal(nodeById(tree, 'cdeck-agentpreset-tool-preset').props.value, '')
+  const tree = mounted.tree()
+  const text = textOf(tree)
+  assert.doesNotMatch(text, /素材库|工具预设|技能预设|保存当前名单|保存当前提示|Baseline tools|Core skills/)
+  const nodes = []
+  collectNodes(tree, nodes)
+  assert.equal(nodes.filter(node => node.props && node.props['data-asset'] !== undefined).length, 0)
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-tool-preset'), undefined)
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-skill-preset'), undefined)
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-prompt-preset'), undefined)
+  assert.ok(nodeById(tree, 'cdeck-agentpreset-scenario'))
+  assert.ok(nodeById(tree, 'cdeck-agentpreset-scenario-all'))
+  assert.ok(nodeById(tree, 'cdeck-agentpreset-yaml-toggle'))
+  assert.deepEqual(
+    mounted.calls.filter(call => ['saveFragmentPreset', 'deleteFragmentPreset', 'savePromptPreset'].includes(call.method)),
+    [],
+  )
 })
 
 test('agent pane captures and clears the session prompt policy', async () => {
@@ -1740,7 +1835,7 @@ test('agent management lists only generated presets with status, default, legacy
   assert.match(reviewText, /Review V2/)
   assert.match(reviewText, /ID：review-v2/)
   assert.match(reviewText, /活动会话 2 个/)
-  assert.match(reviewText, /默认设置：2 个工具 · 1 个技能 · 提示随预设保存/)
+  assert.match(reviewText, /已配置：2 个可用工具 · 1 个可用技能 · 提示随预设保存/)
   assert.match(reviewText, /健康/)
 
   const defaultText = textOf(managedCard(tree, 'default-gen'))
@@ -1858,7 +1953,7 @@ test('agent management edits a generated preset with revision and refreshes the 
   tree = mounted.tree()
   text = textOf(tree)
   assert.match(text, /预设修改已保存/)
-  assert.match(text, /已更新「Review V2 Updated」（review-v2）。安装包：dsh-context-deck-preset-review-v2；默认设置：3 个工具、1 个技能及系统提示已随预设保存。/)
+  assert.match(text, /已更新「Review V2 Updated」（review-v2）。安装包：dsh-context-deck-preset-review-v2；可用工具：3 个、可用技能：1 个及默认提示已随预设保存。/)
   assert.equal(nodeById(tree, 'cdeck-agentpreset-save'), undefined)
   assert.ok(findButton(tree, '返回管理列表'))
 

@@ -271,6 +271,45 @@ test('composition YAML RPCs round-trip draft plugins and reject control rows', a
   )
 })
 
+test('configuration YAML round-trips the complete preset draft', async (t) => {
+  const { call } = await setup(t)
+  const draft = normalizePresetDraft(sampleDraft())
+  const { yaml } = await call('agentPresetConfigYaml', { draft })
+  assert.match(yaml, /^presetId: "review-v2"$/m)
+  assert.match(yaml, /^allowedTools:$/m)
+  assert.match(yaml, /^allowedSkills:$/m)
+  assert.match(yaml, /^plugins:$/m)
+  assert.match(yaml, /^prompt:$/m)
+  const parsed = await call('agentPresetParseConfigYaml', { yaml })
+  assert.deepEqual(parsed.draft, draft)
+  assert.equal(parsed.yaml, yaml)
+
+  // An unfinished blank draft can still be previewed; applying it is validated.
+  const blank = await call('agentPresetConfigYaml', {
+    draft: {
+      presetId: '', name: '', description: '', source: { kind: 'blank' }, plugins: [],
+      allowedTools: [], allowedSkills: [], prompt: { overrides: {}, disabled: [], custom: [], order: null },
+    },
+  })
+  assert.match(blank.yaml, /^presetId: ""$/m)
+  assert.match(blank.yaml, /^name: ""$/m)
+  await assert.rejects(
+    () => call('agentPresetParseConfigYaml', { yaml: blank.yaml }),
+    /Agent preset id must be|Agent preset name must not be empty/,
+  )
+
+  await assert.rejects(
+    () => call('agentPresetParseConfigYaml', { yaml: '- id: persona\n  name: "@deepseek-ai/dsh-persona"\n' }),
+    /must be a mapping/,
+  )
+  await assert.rejects(
+    () => call('agentPresetParseConfigYaml', {
+      yaml: 'presetId: review-v2\nname: Review\nplugins:\n  - name: dsh-context-deck/preset\n',
+    }),
+    /control row/,
+  )
+})
+
 test('creating a V2 preset saves defaults without creating a bound prompt scenario', async (t) => {
   const { call, root, registered, calls } = await setup(t)
   const result = await call('createAgentPresetV2', { draft: sampleDraft() })
@@ -378,7 +417,7 @@ test('a V2 preset source can be copied again and keeps its default tools, skills
   assert.ok(registered.has(created.presetId))
 })
 
-test('new sessions receive preset defaults, can re-enable default-off tools and skills, and are not coupled to scenarios', async (t) => {
+test('new sessions start with configured capabilities and default prompt, and are not coupled to scenarios', async (t) => {
   const { call, addAgent, emitAgentCreated } = await setup(t)
   await call('createAgentPresetV2', { draft: sampleDraft() })
   const first = addAgent({ id: 'v2-first' })
@@ -388,19 +427,24 @@ test('new sessions receive preset defaults, can re-enable default-off tools and 
   assert.equal(snap.prompt.sections.find(section => section.name === 'core').text, 'Review prompt.')
   assert.equal(snap.prompt.sections.find(section => section.name === 'tail').status, 'disabled')
   assert.equal(snap.prompt.sections.find(section => section.name === 'tail').activeText, '')
-  assert.deepEqual(snap.active.disabledTools, ['bash', 'write'])
-  assert.deepEqual(snap.active.disabledSkills, ['beta'])
-  assert.equal(snap.tools.items.find(item => item.name === 'write').enabled, false)
-  assert.equal(snap.skills.items.find(item => item.name === 'beta').enabled, false)
-
-  // Default-off tools and skills remain available to the session controls.
-  await call('setTool', { sessionId: 'v2-first', name: 'write', enabled: true })
-  await call('setSkill', { sessionId: 'v2-first', name: 'beta', enabled: true })
-  snap = await call('snapshot', { sessionId: 'v2-first' })
-  assert.deepEqual(snap.active.disabledTools, ['bash'])
+  assert.deepEqual(snap.active.disabledTools, [])
   assert.deepEqual(snap.active.disabledSkills, [])
-  assert.ok(snap.tools.items.filter(item => item.effective).some(item => item.name === 'write'))
-  assert.ok(snap.skills.items.filter(item => item.effective).some(item => item.name === 'beta'))
+  assert.equal(snap.tools.items.find(item => item.name === 'read').enabled, true)
+  assert.equal(snap.skills.items.find(item => item.name === 'alpha').enabled, true)
+
+  // Session controls can turn configured items off and back on.
+  await call('setTool', { sessionId: 'v2-first', name: 'read', enabled: false })
+  await call('setSkill', { sessionId: 'v2-first', name: 'alpha', enabled: false })
+  snap = await call('snapshot', { sessionId: 'v2-first' })
+  assert.deepEqual(snap.active.disabledTools, ['read'])
+  assert.deepEqual(snap.active.disabledSkills, ['alpha'])
+  await call('setTool', { sessionId: 'v2-first', name: 'read', enabled: true })
+  await call('setSkill', { sessionId: 'v2-first', name: 'alpha', enabled: true })
+  snap = await call('snapshot', { sessionId: 'v2-first' })
+  assert.deepEqual(snap.active.disabledTools, [])
+  assert.deepEqual(snap.active.disabledSkills, [])
+  assert.ok(snap.tools.items.filter(item => item.effective).some(item => item.name === 'read'))
+  assert.ok(snap.skills.items.filter(item => item.effective).some(item => item.name === 'alpha'))
 
   // A normal saved scenario is just a template. Saving or editing it does not
   // change the preset defaults or sessions that already started.
@@ -418,8 +462,8 @@ test('new sessions receive preset defaults, can re-enable default-off tools and 
   await emitAgentCreated(second)
   snap = await call('snapshot', { sessionId: 'v2-second' })
   assert.equal(snap.prompt.sections.find(section => section.name === 'core').text, 'Review prompt.')
-  assert.deepEqual(snap.active.disabledTools, ['bash', 'write'])
-  assert.deepEqual(snap.active.disabledSkills, ['beta'])
+  assert.deepEqual(snap.active.disabledTools, [])
+  assert.deepEqual(snap.active.disabledSkills, [])
 
   // Loading a full scenario overrides preset defaults in that session.
   const applied = await call('applyScenario', { sessionId: 'v2-first', scenarioId })
@@ -461,8 +505,47 @@ test('switching a pristine pre-turn session to a V2 preset applies its defaults'
   await flush()
   snap = await call('snapshot', { sessionId: 'switch-target' })
   assert.equal(snap.prompt.sections.find(section => section.name === 'core').text, 'Review prompt.')
-  assert.deepEqual(snap.active.disabledTools, ['bash', 'write'])
-  assert.deepEqual(snap.active.disabledSkills, ['beta'])
+  assert.deepEqual(snap.active.disabledTools, [])
+  assert.deepEqual(snap.active.disabledSkills, [])
+})
+
+test('generated preset sessions clamp scenarios and toggles to configured capabilities', async (t) => {
+  const { call, addAgent, emitAgentCreated } = await setup(t)
+  await call('createAgentPresetV2', { draft: sampleDraft() })
+  await call('setTool', { sessionId: 's1', name: 'bash', enabled: false })
+  await call('setTool', { sessionId: 's1', name: 'read', enabled: false })
+  await call('setSkill', { sessionId: 's1', name: 'beta', enabled: false })
+  await call('setSkill', { sessionId: 's1', name: 'alpha', enabled: false })
+  const saved = await call('saveScenario', { sessionId: 's1', name: 'Mixed scenario' })
+  const scenarioId = saved.operation.scenarioId
+
+  const agent = addAgent({ id: 'clamped' })
+  agent.ctx._agentPresetId = 'review-v2'
+  await emitAgentCreated(agent)
+  const applied = await call('applyScenario', { sessionId: 'clamped', scenarioId })
+  assert.deepEqual(applied.active.disabledTools, ['read'])
+  assert.deepEqual(applied.active.disabledSkills, ['alpha'])
+
+  await assert.rejects(
+    () => call('setTool', { sessionId: 'clamped', name: 'bash', enabled: true }),
+    /not configured in this preset/,
+  )
+  await assert.rejects(
+    () => call('setSkill', { sessionId: 'clamped', name: 'beta', enabled: true }),
+    /not configured in this preset/,
+  )
+  const toolOn = await call('setTool', { sessionId: 'clamped', name: 'read', enabled: true })
+  const skillOn = await call('setSkill', { sessionId: 'clamped', name: 'alpha', enabled: true })
+  assert.deepEqual(toolOn.active.disabledTools, [])
+  assert.deepEqual(skillOn.active.disabledSkills, [])
+
+  // Presets without a capability boundary keep the full scenario disabled list.
+  const standard = addAgent({ id: 'std-clamp' })
+  standard.ctx._agentPresetId = 'standard'
+  await emitAgentCreated(standard)
+  const stdApplied = await call('applyScenario', { sessionId: 'std-clamp', scenarioId })
+  assert.deepEqual(stdApplied.active.disabledTools, ['bash', 'read'])
+  assert.deepEqual(stdApplied.active.disabledSkills, ['alpha', 'beta'])
 })
 
 test('prompt-only user scenarios stay independent and apply or update prompt settings only', async (t) => {
@@ -538,8 +621,8 @@ test('startup removes legacy bound prompt scenarios and keeps defaults from the 
   await emitAgentCreated(migrated)
   const snap = await call('snapshot', { sessionId: 'migrated' })
   assert.equal(snap.prompt.sections.find(section => section.name === 'core').text, 'Review prompt.')
-  assert.deepEqual(snap.active.disabledTools, ['bash', 'write'])
-  assert.deepEqual(snap.active.disabledSkills, ['beta'])
+  assert.deepEqual(snap.active.disabledTools, [])
+  assert.deepEqual(snap.active.disabledSkills, [])
   assert.equal(snap.scenarios.some(item => item.id === 'scenario-legacy-bound'), false)
 })
 

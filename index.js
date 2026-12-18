@@ -31,7 +31,7 @@ import {
 import {
   buildPresetBundleV2Files, extractPresetControls, normalizePresetDraft, parseCompositionYaml, serializeComposition,
 } from './lib/preset-v2.js'
-import { parseEntryYaml } from './lib/entry-yaml.js'
+import { parseEntryYaml, stringifyEntryYaml } from './lib/entry-yaml.js'
 import { PRESET_CONTROL_VERSION, normalizeAllowedList } from './lib/agent-preset.js'
 
 export const name = 'context-deck'
@@ -1030,24 +1030,35 @@ class ContextDeckHost {
         prompt: emptyPromptConfig(),
       }
     }
-    const cwd = typeof agent.session?.header?.cwd === 'string' ? agent.session.header.cwd : undefined
-    let capability
-    try {
-      capability = await this.probePresetCapabilities(presetId, cwd)
-    } catch (error) {
-      this.warn(`default capabilities for preset "${presetId}" could not be read: ${errorMessage(error)}`)
-      capability = { tools: [], skills: [], warnings: [] }
-    }
-    const enabledTools = new Set(defaults.allowedTools)
-    const enabledSkills = new Set(defaults.allowedSkills)
     return {
       presetId,
       scenarioId: null,
-      disabledTools: sortedStrings((capability.tools ?? [])
-        .filter(name => name !== 'run_code' && !enabledTools.has(name))),
-      disabledSkills: sortedStrings((capability.skills ?? [])
-        .filter(name => !enabledSkills.has(name))),
+      disabledTools: [],
+      disabledSkills: [],
       prompt: normalizePromptConfig(structuredClone(defaults.prompt)),
+    }
+  }
+
+  /**
+   * Capability boundary configured by a generated V2 preset, or null when the
+   * session's preset has no Context Deck capability boundary (for example
+   * standard or third-party presets).
+   */
+  async sessionCapability(controller) {
+    const presets = this.ctx.get('agentPresets')
+    if (presets === undefined) return null
+    let presetId
+    try {
+      presetId = presets.composedPreset(controller.agent.ctx)
+    } catch {
+      return null
+    }
+    if (typeof presetId !== 'string' || presetId.length === 0) return null
+    const defaults = await this.generatedPresetDefaults(presetId)
+    if (defaults === null) return null
+    return {
+      tools: new Set(defaults.allowedTools),
+      skills: new Set(defaults.allowedSkills),
     }
   }
 
@@ -2006,6 +2017,53 @@ class ContextDeckHost {
     } catch (error) {
       fail('INVALID_COMPOSITION', errorMessage(error))
     }
+  }
+
+  configurationYamlObject(draft) {
+    return {
+      presetId: draft.presetId,
+      name: draft.name,
+      description: draft.description,
+      source: draft.source,
+      plugins: draft.plugins,
+      allowedTools: draft.allowedTools,
+      allowedSkills: draft.allowedSkills,
+      prompt: draft.prompt,
+    }
+  }
+
+  /** Render the complete editable preset configuration, not only plugins. */
+  async agentPresetConfigurationYaml(payload) {
+    const body = objectPayload(payload)
+    let draft
+    try {
+      draft = normalizePresetDraft(body.draft, { lenient: true })
+    } catch (error) {
+      fail('INVALID_PRESET_DRAFT', errorMessage(error))
+    }
+    return { yaml: stringifyEntryYaml(this.configurationYamlObject(draft)) }
+  }
+
+  /** Apply one complete configuration YAML document back into the draft. */
+  async agentPresetConfigurationFromYaml(payload) {
+    const body = objectPayload(payload)
+    const yaml = text(body.yaml, 'yaml', { allowEmpty: true, max: 1_000_000 })
+    let parsed
+    try {
+      parsed = parseEntryYaml(yaml)
+    } catch (error) {
+      fail('INVALID_CONFIG_YAML', errorMessage(error))
+    }
+    if (!isPlainObject(parsed)) {
+      fail('INVALID_CONFIG_YAML', 'Current configuration YAML must be a mapping with presetId, name, plugins, allowedTools, allowedSkills, and prompt')
+    }
+    let draft
+    try {
+      draft = normalizePresetDraft(parsed)
+    } catch (error) {
+      fail('INVALID_CONFIG_YAML', errorMessage(error))
+    }
+    return { draft, yaml: stringifyEntryYaml(this.configurationYamlObject(draft)) }
   }
 
   async rollbackV2Creation({ root, presetId, files, manager, installedChanged, written }) {
@@ -3498,11 +3556,19 @@ class ContextDeckHost {
       case 'setTool': return await this.mutateSession(payload, async (controller, body) => {
         const toolName = text(body.name, 'name', { max: 200 })
         const enabled = boolean(body.enabled, 'enabled')
+        const capability = await this.sessionCapability(controller)
+        if (capability !== null && !capability.tools.has(toolName)) {
+          fail('TOOL_NOT_CONFIGURED', `Tool "${toolName}" is not configured in this preset`)
+        }
         await this.editDesired(controller, (_record, config) => setToolEnabled(config, toolName, enabled))
       })
       case 'setSkill': return await this.mutateSession(payload, async (controller, body) => {
         const skillName = text(body.name, 'name', { max: 200 })
         const enabled = boolean(body.enabled, 'enabled')
+        const capability = await this.sessionCapability(controller)
+        if (capability !== null && !capability.skills.has(skillName)) {
+          fail('SKILL_NOT_CONFIGURED', `Skill "${skillName}" is not configured in this preset`)
+        }
         const meta = enabled ? undefined : await this.skillMeta(controller, skillName)
         await this.editDesired(controller, (record, config) => {
           setSkillEnabled(config, skillName, enabled)
@@ -3523,7 +3589,10 @@ class ContextDeckHost {
         const relevantEffective = group.kind === 'tool' ? effectiveTools : effectiveSkills
         const disabledNow = new Set((group.kind === 'tool' ? desired.disabledTools : desired.disabledSkills))
         const disabledActive = new Set((group.kind === 'tool' ? active.disabledTools : active.disabledSkills))
-        const present = group.members.filter(name => relevantEffective.has(name) || disabledNow.has(name) || disabledActive.has(name))
+        const capability = await this.sessionCapability(controller)
+        const allowed = capability === null ? null : (group.kind === 'tool' ? capability.tools : capability.skills)
+        const present = group.members.filter(name => (allowed === null || allowed.has(name))
+          && (relevantEffective.has(name) || disabledNow.has(name) || disabledActive.has(name)))
         const cache = {}
         if (group.kind === 'skill') {
           for (const skill of sk?.skills ?? []) {
@@ -3556,6 +3625,8 @@ class ContextDeckHost {
       case 'agentPresetSource': return await this.agentPresetSource(payload)
       case 'agentPresetComposeYaml': return await this.agentPresetCompositionYaml(payload)
       case 'agentPresetParseYaml': return await this.agentPresetCompositionFromYaml(payload)
+      case 'agentPresetConfigYaml': return await this.agentPresetConfigurationYaml(payload)
+      case 'agentPresetParseConfigYaml': return await this.agentPresetConfigurationFromYaml(payload)
       case 'createAgentPresetV2': return await this.handleCreateAgentPresetV2(payload)
       case 'agentPresetManagement': return await this.agentPresetManagement(payload)
       case 'agentPresetDeletePreflight': return await this.agentPresetDeletePreflight(payload)
@@ -3802,10 +3873,17 @@ class ContextDeckHost {
         })
         return { scenarioId: id }
       }
+      const capability = await this.sessionCapability(controller)
+      const disabledTools = capability === null
+        ? config.disabledTools
+        : config.disabledTools.filter(name => capability.tools.has(name))
+      const disabledSkills = capability === null
+        ? config.disabledSkills
+        : config.disabledSkills.filter(name => capability.skills.has(name))
       const cache = {}
-      if (config.disabledSkills.length > 0) {
+      if (disabledSkills.length > 0) {
         const snapshot = await controller.skillSnapshot().catch(() => null)
-        const disabled = new Set(config.disabledSkills)
+        const disabled = new Set(disabledSkills)
         for (const skill of snapshot?.skills ?? []) {
           if (disabled.has(skill.name) && (skill.invocation?.modelInvocable === true || skill.invocation?.userInvocable === true)) {
             cache[skill.name] = this.metaOfSkill(skill)
@@ -3813,8 +3891,8 @@ class ContextDeckHost {
         }
       }
       await this.editDesired(controller, (record, target) => {
-        target.disabledTools = config.disabledTools
-        target.disabledSkills = config.disabledSkills
+        target.disabledTools = disabledTools
+        target.disabledSkills = disabledSkills
         target.prompt = config.prompt
         delete record.presetBaseline
         for (const [skillName, meta] of Object.entries(cache)) record.skillCache[skillName] = meta

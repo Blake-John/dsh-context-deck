@@ -110,41 +110,72 @@ function createRuntimeFixture() {
   }
 }
 
-test('V2 control snapshots carry defaults only and never restrict tools or skills at runtime', async () => {
+test('V2 capability snapshots restrict tools, guard execution, and refresh dynamic tools', async () => {
   const fixture = createRuntimeFixture()
   const matching = fixture.makeAgent('matching', 'review-v2')
   const other = fixture.makeAgent('other', 'plain')
   fixture.agents.set(matching.id, matching)
   fixture.agents.set(other.id, other)
-  const snapshot = createPresetControlSnapshot('review-v2', ['read'], ['alpha'])
+  const snapshot = createPresetControlSnapshot('review-v2', ['read', 'future_tool'], ['alpha'])
   applyPreset(fixture.ctx, { snapshot: JSON.stringify(snapshot) })
   await flush()
 
   assert.deepEqual(
     matching.ctx.get('tools').getAll().map(tool => tool.name),
-    ['read', 'write', 'bash'],
+    ['read'],
   )
   assert.deepEqual(
     other.ctx.get('tools').getAll().map(tool => tool.name),
     ['read', 'write', 'bash'],
   )
-  assert.equal(fixture.restrictionsByAgent.get('matching').size, 0)
-  assert.equal(fixture.guardsByAgent.get('matching').size, 0)
-  assert.equal(fixture.shadows.size, 0)
+  const guard = [...fixture.guardsByAgent.get('matching')][0]
+  assert.equal(guard({ name: 'read' }), undefined)
+  assert.match(String(guard({ name: 'write' })), /not allowed/)
+  assert.equal([...fixture.guardsByAgent.get('other')].length, 0)
 
   fixture.allTools.push({ name: 'future_tool' })
   fixture.emitSync('tools/change')
   await flush()
   assert.deepEqual(
     matching.ctx.get('tools').getAll().map(tool => tool.name),
-    ['read', 'write', 'bash', 'future_tool'],
+    ['read', 'future_tool'],
   )
-  assert.equal(fixture.restrictionsByAgent.get('matching').size, 0)
-  assert.equal(fixture.guardsByAgent.get('matching').size, 0)
 
+  // Leaving the preset detaches the restriction and guard.
+  matching.ctx._presetId = 'plain'
   fixture.emitSync('session/event', matching.session, { type: 'agent-preset/selected' })
   await flush()
   assert.equal(fixture.restrictionsByAgent.get('matching').size, 0)
-  assert.equal(fixture.shadows.size, 0)
+  assert.equal(fixture.guardsByAgent.get('matching').size, 0)
+  assert.deepEqual(
+    matching.ctx.get('tools').getAll().map(tool => tool.name),
+    ['read', 'write', 'bash', 'future_tool'],
+  )
   for (const cleanup of fixture.cleanups) cleanup()
+})
+
+test('V2 capability snapshots filter unlisted skills and refresh when the catalog changes', async () => {
+  const fixture = createRuntimeFixture()
+  const agent = fixture.makeAgent('a1', 'review-v2')
+  fixture.agents.set(agent.id, agent)
+  applyPreset(fixture.ctx, {
+    snapshot: JSON.stringify(createPresetControlSnapshot('review-v2', [], ['alpha'])),
+  })
+  await flush()
+  await flush()
+  assert.deepEqual([...fixture.shadows.keys()].sort(), ['beta', 'gamma'])
+  assert.equal(fixture.shadows.has('alpha'), false)
+  assert.equal(fixture.shadows.get('beta').invocation.modelInvocable, false)
+
+  fixture.baseSkills.push({
+    name: 'delta',
+    description: 'Delta',
+    invocation: { modelInvocable: true, userInvocable: true },
+  })
+  fixture.emitSync('skills/change')
+  await flush()
+  await flush()
+  assert.equal(fixture.shadows.has('delta'), true)
+  for (const cleanup of fixture.cleanups) cleanup()
+  assert.equal(fixture.shadows.size, 0)
 })
