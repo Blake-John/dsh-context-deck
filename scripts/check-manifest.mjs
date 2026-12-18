@@ -4,9 +4,14 @@ import { resolve } from 'node:path'
 
 const root = resolve(import.meta.dirname, '..')
 const pkg = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'))
-const required = ['.', './client', './locale/*.json', './icon']
+const required = ['.', './preset', './client', './locale/*.json', './icon']
 for (const key of required) if (!pkg.exports || pkg.exports[key] === undefined) throw new Error(`missing export ${key}`)
-for (const file of ['index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'locale/zh.json', 'locale/en.json', 'README.md']) {
+for (const file of [
+  'index.js', 'preset.js', 'client.js', 'cordis.patch.yml', 'icon.svg',
+  'locale/zh.json', 'locale/en.json', 'README.md',
+  'lib/entry-yaml.js', 'lib/preset-catalog.js', 'lib/preset-v2.js',
+  'lib/agent-preset.js', 'lib/agent-preset-store.js',
+]) {
   if (!existsSync(resolve(root, file))) throw new Error(`missing file ${file}`)
 }
 for (const file of ['locale/zh.json', 'locale/en.json']) {

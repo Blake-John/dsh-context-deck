@@ -5,17 +5,34 @@
  * The browser talks to this plugin through `connection.rpc` on `/context-deck`.
  * All state is owned here; the client only renders snapshots and sends intents.
  */
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import {
-  BUILTIN_GROUPS, TIMINGS, addPromptOrderItem, clearSection, cloneConfig, cloneRecord, createRecord,
+  BUILTIN_GROUPS, TIMINGS, addPromptOrderItem, clearSection, cloneConfig, cloneRecord, createRecord, emptyPromptConfig,
   customSectionName, desiredConfig, groupState, isCustomSectionName, isPlainObject,
-  normalizeGroups, normalizeRecord, normalizeScenarios, removeCustomSection, removePromptOrderItem, sameConfig, schemaFor,
+  normalizeGroups, normalizePresetAssets, normalizePresetMaintenance, normalizePromptConfig, normalizeRecord, normalizeScenarios,
+  removeCustomSection, removePromptOrderItem, sameConfig, schemaFor,
   setPromptOrder, setSectionDisabled, setSectionOverride, setSkillEnabled, setToolEnabled, sortedStrings,
   upsertCustomSection,
 } from './lib/state.js'
 import { errorMessage, interpolateText, renderContexts, renderSections } from './lib/prompt.js'
 import { arrangeCustomOrder, initialBlockOrder } from './lib/order.js'
+import { PRESET_CATALOG } from './lib/preset-catalog.js'
+import {
+  buildPresetBundleFiles, composePresetControls, createPresetSnapshot, presetConfigCounts,
+  validatePresetId, validatePresetName, normalizePresetDescription,
+} from './lib/agent-preset.js'
+import {
+  discardGeneratedPresetBackup, listGeneratedPresets, presetStoreRootForProfile, readGeneratedPreset,
+  readGeneratedPresetRecord, readGeneratedPresetV2, removeGeneratedPreset, replaceGeneratedPresetV2,
+  resolvePresetStoreRoot, restoreGeneratedPresetV2, writeGeneratedPreset, writeGeneratedPresetV2,
+} from './lib/agent-preset-store.js'
+import {
+  buildPresetBundleV2Files, extractPresetControls, normalizePresetDraft, parseCompositionYaml, serializeComposition,
+} from './lib/preset-v2.js'
+import { parseEntryYaml } from './lib/entry-yaml.js'
+import { PRESET_CONTROL_VERSION, normalizeAllowedList } from './lib/agent-preset.js'
 
 export const name = 'context-deck'
 export const inject = ['agents', 'connection', 'storageDomain']
@@ -70,6 +87,20 @@ const FREE_SEARCH_TOOLS = Object.freeze([
   'web_search', 'web_fetch', 'platform_search', 'advanced_search', 'multi_search',
   'research', 'cache_search', 'domain_search', 'scholar_fulltext', 'scholar_citations',
 ])
+
+const PRESET_OVERLAY_LINE = /^[ \t]*(?:-[ \t]+)?name:[ \t]*['"]?dsh-context-deck\/preset['"]?[ \t]*$/m
+
+const PRESET_PREVIEW_REASONS = Object.freeze({
+  AGENT_PRESETS_UNAVAILABLE: 'agent-preset-service-unavailable',
+  PLUGIN_MANAGER_UNAVAILABLE: 'plugin-manager-unavailable',
+  PRESET_STORE_UNAVAILABLE: 'preset-store-unavailable',
+  SESSION_INACTIVE: 'session-inactive',
+  NO_AGENT_PRESET: 'no-agent-preset',
+  AGENT_PRESET_BROKEN: 'source-preset-broken',
+  AGENT_PRESET_UNREADABLE: 'source-preset-unreadable',
+  GENERATED_PRESET_UNREADABLE: 'generated-source-unreadable',
+  SOURCE_PRESET_UNSUPPORTED: 'source-preset-unsupported',
+})
 
 function collectToolPromptOrders(systemPrompt) {
   const orders = new Set()
@@ -133,6 +164,8 @@ const DOMAIN_SPEC = {
       if (value.savedAt !== undefined && value.savedAt !== null && typeof value.savedAt !== 'string') {
         throw new Error('context_deck global.savedAt must be a string or null')
       }
+      const assets = normalizePresetAssets(value.assets, 'context_deck global.assets')
+      const maintenance = normalizePresetMaintenance(value.maintenance, 'context_deck global.maintenance')
       return {
         groups: normalizeGroups(value.groups),
         // Global writes from older builds carry only `groups`; treat those as
@@ -141,10 +174,16 @@ const DOMAIN_SPEC = {
         savedGroups,
         savedAt: savedGroups === null ? null : (typeof value.savedAt === 'string' ? value.savedAt : null),
         scenarios: normalizeScenarios(value.scenarios),
+        assets,
+        maintenance,
       }
     }),
     // Never-written profiles get an explicit first-run seed in initializeStorage.
-    initial: { groups: [], seeded: false, savedGroups: null, savedAt: null, scenarios: [] },
+    initial: {
+      groups: [], seeded: false, savedGroups: null, savedAt: null, scenarios: [],
+      assets: { toolPresets: [], skillPresets: [] },
+      maintenance: [],
+    },
   },
   tables: {
     sessions: {
@@ -162,6 +201,28 @@ class DeckError extends Error {
 
 function fail(code, message) {
   throw new DeckError(code, message)
+}
+
+function valueReferencesPreset(value, targetId) {
+  if (Array.isArray(value)) return value.some(item => valueReferencesPreset(item, targetId))
+  if (!isPlainObject(value)) return false
+  if (value.agentPreset === targetId) return true
+  if (Array.isArray(value.allowedAgentPresets) && value.allowedAgentPresets.includes(targetId)) return true
+  for (const item of Object.values(value)) {
+    if (valueReferencesPreset(item, targetId)) return true
+  }
+  return false
+}
+
+function changeApplied(result) {
+  return result?.application === 'applied'
+}
+
+function changeDiagnostic(result, fallback) {
+  if (result?.error === undefined) return fallback
+  return [result.error.code, result.error.diagnostic, result.error.message]
+    .filter(value => typeof value === 'string' && value.length > 0)
+    .join(': ') || fallback
 }
 
 function objectPayload(payload) {
@@ -233,7 +294,9 @@ class AgentController {
   }
 
   start() {
-    this.promptDispose = this.agent.ctx.on('system-prompt/assemble', this.onAssemble)
+    // Session-level overrides run outside a generated preset's fixed prompt
+    // layer, so a user can still adjust a session without mutating the preset.
+    this.promptDispose = this.agent.ctx.on('system-prompt/assemble', this.onAssemble, { prepend: true })
     this.syncActiveEffects()
   }
 
@@ -509,19 +572,27 @@ class AgentController {
 }
 
 class ContextDeckHost {
-  constructor(ctx) {
+  constructor(ctx, options = {}) {
     this.ctx = ctx
+    this.presetRootOverride = typeof options.presetRoot === 'string' && options.presetRoot.length > 0
+      ? options.presetRoot
+      : null
     this.domain = null
     this.sessionsTable = null
     this.groups = []
     this.savedGroups = null
     this.savedAt = null
     this.scenarios = []
+    this.assets = { toolPresets: [], skillPresets: [] }
+    this.maintenance = []
     this.ready = null
     this.controllers = new Map()
     this.setupPending = new Map()
     this.sessionLocks = new Map()
+    this.presetLocks = new Map()
+    this.presetDefaultsCache = new Map()
     this.globalLock = Promise.resolve()
+    this.maintenanceRunning = false
     this.disposed = false
   }
 
@@ -638,7 +709,7 @@ class ContextDeckHost {
   }
 
   /** Collect current present base/guidance sections and the desired custom sections as order entries. */
-  async currentOrderEntries(controller, config) {
+  async currentOrderEntries(controller, config, { includeInheritedCustom = false } = {}) {
     const entries = []
     const systemPrompt = controller.agent.ctx.get('systemPrompt')
     let base
@@ -648,7 +719,19 @@ class ContextDeckHost {
     const guidance = this.guidanceContext(controller)
     if (base !== undefined) {
       for (const section of base.sections) {
-        if (section.retire || isCustomSectionName(section.name)) continue
+        if (section.retire) continue
+        if (isCustomSectionName(section.name)) {
+          if (includeInheritedCustom
+            && !config.prompt.custom.some(item => customSectionName(item.id) === section.name)) {
+            entries.push({
+              name: section.name,
+              category: 'custom',
+              guidanceGroupId: null,
+              nativeOrder: section.order,
+            })
+          }
+          continue
+        }
         const info = this.classifyGuidanceSection(section.name, guidance, section.order)
         if (info !== null && typeof section.text === 'string' && section.text.trim().length === 0) continue
         entries.push({
@@ -725,6 +808,8 @@ class ContextDeckHost {
       this.savedGroups = null
       this.savedAt = null
       this.scenarios = []
+      this.assets = { toolPresets: [], skillPresets: [] }
+      this.maintenance = []
       await this.saveGroups(BUILTIN_GROUPS)
       return
     }
@@ -736,6 +821,8 @@ class ContextDeckHost {
       ? null
       : (typeof global?.savedAt === 'string' ? global.savedAt : null)
     this.scenarios = normalizeScenarios(global?.scenarios ?? [])
+    this.assets = normalizePresetAssets(global?.assets, 'context_deck global.assets')
+    this.maintenance = normalizePresetMaintenance(global?.maintenance, 'context_deck global.maintenance')
   }
 
   async start() {
@@ -748,6 +835,23 @@ class ContextDeckHost {
       this.registerTransport()
       await this.ready
       if (this.disposed) return
+      try {
+        await this.runPresetMaintenance()
+      } catch (error) {
+        this.warn(`completing pending preset maintenance failed: ${errorMessage(error)}`)
+      }
+      try {
+        await this.removeLegacyBoundPromptScenarios()
+      } catch (error) {
+        this.warn(`removing legacy linked prompt scenarios failed: ${errorMessage(error)}`)
+      }
+      // The profile plugin manager may become available after this plugin
+      // starts. Retry pending bundle cleanup when it does.
+      this.ctx.inject(['pluginManager'], () => {
+        void this.ready.then(() => this.runPresetMaintenance()).catch((error) => {
+          this.warn(`retrying pending preset maintenance failed: ${errorMessage(error)}`)
+        })
+      })
       for (const agent of this.ctx.agents.list()) {
         try { await this.ensureAgent(agent) } catch (error) { this.warn(`initializing session ${String(agent.session.id)} failed: ${errorMessage(error)}`) }
       }
@@ -800,7 +904,10 @@ class ContextDeckHost {
       const disposeEvent = this.ctx.on('session/event', (session, event) => {
         if (this.disposed) return
         const controller = this.controllers.get(String(session.id))
-        if (controller !== undefined && controller.agent.session === session) controller.handleSessionEvent(event)
+        if (controller !== undefined && controller.agent.session === session) {
+          controller.handleSessionEvent(event)
+          if (event.type === 'agent-preset/selected') void this.handleAgentPresetSelected(controller)
+        }
       })
       return async () => {
         for (const dispose of [disposeCreated, disposeDisposed, disposeEvent]) {
@@ -824,6 +931,7 @@ class ContextDeckHost {
       }
       let record = this.readRecord(id)
       let copied = false
+      let seeded = false
       if (record === undefined) {
         const sourceId = this.findForkSource(agent)
         if (sourceId !== undefined) {
@@ -833,12 +941,22 @@ class ContextDeckHost {
             copied = true
           }
         }
-        if (record === undefined) record = createRecord()
+        if (record === undefined) {
+          record = createRecord()
+          const baseline = await this.presetDefaultsBaseline(agent)
+          if (baseline !== null) {
+            record.active.disabledTools = structuredClone(baseline.disabledTools)
+            record.active.disabledSkills = structuredClone(baseline.disabledSkills)
+            record.active.prompt = structuredClone(baseline.prompt)
+            record = normalizeRecord({ ...record, presetBaseline: baseline })
+            seeded = true
+          }
+        }
       }
       const controller = new AgentController(this, agent, record)
       this.controllers.set(id, controller)
       controller.start()
-      if (copied) {
+      if (copied || seeded) {
         try { await this.writeRecord(id, record) } catch (error) { this.warn(`storing inherited controls for ${id} failed: ${errorMessage(error)}`) }
       }
       return controller
@@ -848,6 +966,117 @@ class ContextDeckHost {
       return await pending
     } finally {
       this.setupPending.delete(id)
+    }
+  }
+
+  promptScenarioForPreset(presetId) {
+    return this.scenarios.find(scenario => (scenario.kind ?? 'full') === 'prompt'
+      && scenario.boundPresetId === presetId)
+  }
+
+  async readGeneratedPresetDefaults(presetId) {
+    const root = this.presetStoreRoot()
+    if (typeof root !== 'string' || root.length === 0) return null
+    let record
+    try {
+      record = await readGeneratedPresetRecord(root, presetId)
+    } catch {
+      return null
+    }
+    if (record === undefined || record.format !== 2) return null
+    if (record.draft !== null) {
+      return {
+        allowedTools: [...record.draft.allowedTools],
+        allowedSkills: [...record.draft.allowedSkills],
+        prompt: structuredClone(record.draft.prompt),
+      }
+    }
+    const scenario = this.promptScenarioForPreset(presetId)
+    return {
+      allowedTools: normalizeAllowedList(record.metadata.allowedTools ?? [], 'allowedTools'),
+      allowedSkills: normalizeAllowedList(record.metadata.allowedSkills ?? [], 'allowedSkills'),
+      prompt: scenario === undefined
+        ? emptyPromptConfig()
+        : normalizePromptConfig(structuredClone(scenario.config.prompt)),
+    }
+  }
+
+  async generatedPresetDefaults(presetId, options = {}) {
+    const fresh = options.fresh === true
+    if (!fresh && this.presetDefaultsCache.has(presetId)) return this.presetDefaultsCache.get(presetId)
+    const defaults = await this.readGeneratedPresetDefaults(presetId)
+    this.presetDefaultsCache.set(presetId, defaults)
+    return defaults
+  }
+
+  /** Default controls an Agent's current composition should receive. */
+  async presetDefaultsBaseline(agent) {
+    const presets = this.ctx.get('agentPresets')
+    if (presets === undefined) return null
+    let presetId
+    try {
+      presetId = presets.composedPreset(agent.ctx)
+    } catch {
+      return null
+    }
+    if (typeof presetId !== 'string' || presetId.length === 0) return null
+    const defaults = await this.generatedPresetDefaults(presetId)
+    if (defaults === null) {
+      return {
+        presetId,
+        scenarioId: null,
+        disabledTools: [],
+        disabledSkills: [],
+        prompt: emptyPromptConfig(),
+      }
+    }
+    const cwd = typeof agent.session?.header?.cwd === 'string' ? agent.session.header.cwd : undefined
+    let capability
+    try {
+      capability = await this.probePresetCapabilities(presetId, cwd)
+    } catch (error) {
+      this.warn(`default capabilities for preset "${presetId}" could not be read: ${errorMessage(error)}`)
+      capability = { tools: [], skills: [], warnings: [] }
+    }
+    const enabledTools = new Set(defaults.allowedTools)
+    const enabledSkills = new Set(defaults.allowedSkills)
+    return {
+      presetId,
+      scenarioId: null,
+      disabledTools: sortedStrings((capability.tools ?? [])
+        .filter(name => name !== 'run_code' && !enabledTools.has(name))),
+      disabledSkills: sortedStrings((capability.skills ?? [])
+        .filter(name => !enabledSkills.has(name))),
+      prompt: normalizePromptConfig(structuredClone(defaults.prompt)),
+    }
+  }
+
+  async handleAgentPresetSelected(controller) {
+    if (this.disposed) return
+    try {
+      const record = controller.record
+      const previous = record.presetBaseline
+      if (previous === undefined || previous === null || record.pending !== null) return
+      const previousConfig = {
+        disabledTools: previous.disabledTools ?? [],
+        disabledSkills: previous.disabledSkills ?? [],
+        prompt: previous.prompt,
+      }
+      if (!isDeepStrictEqual(desiredConfig(record), previousConfig)) return
+      const baseline = await this.presetDefaultsBaseline(controller.agent)
+      if (baseline === null) return
+      const baselineConfig = {
+        disabledTools: baseline.disabledTools,
+        disabledSkills: baseline.disabledSkills,
+        prompt: baseline.prompt,
+      }
+      if (previous.presetId === baseline.presetId && isDeepStrictEqual(previousConfig, baselineConfig)) return
+      const next = cloneRecord(record)
+      next.active = cloneConfig(structuredClone(baselineConfig))
+      next.presetBaseline = baseline
+      await this.replaceRecord(controller, next)
+    } catch (error) {
+      this.warn(`applying preset defaults after a preset switch failed: ${errorMessage(error)}`)
     }
   }
 
@@ -1002,6 +1231,8 @@ class ContextDeckHost {
         savedGroups: this.savedGroups,
         savedAt: this.savedAt,
         scenarios: this.scenarios,
+        assets: this.assets,
+        maintenance: this.maintenance,
       }
       const next = transform(current)
       const groups = normalizeGroups(next.groups)
@@ -1012,11 +1243,15 @@ class ContextDeckHost {
         ? null
         : (typeof next.savedAt === 'string' ? next.savedAt : null)
       const scenarios = normalizeScenarios(next.scenarios)
-      await this.domain.global.set({ groups, seeded: true, savedGroups, savedAt, scenarios })
+      const assets = normalizePresetAssets(next.assets, 'context_deck global.assets')
+      const maintenance = normalizePresetMaintenance(next.maintenance, 'context_deck global.maintenance')
+      await this.domain.global.set({ groups, seeded: true, savedGroups, savedAt, scenarios, assets, maintenance })
       this.groups = groups
       this.savedGroups = savedGroups
       this.savedAt = savedAt
       this.scenarios = scenarios
+      this.assets = assets
+      this.maintenance = maintenance
     })
     this.globalLock = run.catch(() => {})
     await run
@@ -1063,6 +1298,8 @@ class ContextDeckHost {
       return {
         id: scenario.id,
         name: scenario.name,
+        kind: scenario.kind ?? 'full',
+        ...(scenario.boundPresetId === undefined ? {} : { boundPresetId: scenario.boundPresetId }),
         ...(scenario.createdAt === undefined ? {} : { createdAt: scenario.createdAt }),
         ...(scenario.updatedAt === undefined ? {} : { updatedAt: scenario.updatedAt }),
         counts: {
@@ -1075,6 +1312,1713 @@ class ContextDeckHost {
         },
       }
     })
+  }
+
+  presetStoreRoot() {
+    if (this.presetRootOverride !== null) return this.presetRootOverride
+    const profile = this.ctx.get('profileContext')
+    if (profile !== undefined) return presetStoreRootForProfile(profile)
+    return resolvePresetStoreRoot(process.env)
+  }
+
+  suggestPresetId(existingIds) {
+    const used = new Set(existingIds)
+    while (true) {
+      const id = `deck-${randomUUID().slice(0, 8)}`
+      if (!used.has(id)) return id
+    }
+  }
+
+  async readAgentPresetSource(controller) {
+    const presets = this.ctx.get('agentPresets')
+    if (presets === undefined) fail('AGENT_PRESETS_UNAVAILABLE', 'The agent preset service is unavailable')
+    let sourceId
+    try {
+      sourceId = presets.composedPreset(controller.agent.ctx)
+    } catch (error) {
+      fail('AGENT_PRESET_UNREADABLE', `Could not read the session's agent preset: ${errorMessage(error)}`)
+    }
+    if (typeof sourceId !== 'string' || sourceId.length === 0) {
+      fail('NO_AGENT_PRESET', 'This session is not composed under an agent preset')
+    }
+    let resolved
+    try {
+      resolved = await presets.resolve(sourceId)
+    } catch (error) {
+      fail('AGENT_PRESET_UNREADABLE', `Could not resolve source preset "${sourceId}": ${errorMessage(error)}`)
+    }
+    if (typeof resolved?.broken === 'string' && resolved.broken.length > 0) {
+      fail('AGENT_PRESET_BROKEN', `Source agent preset "${sourceId}" failed activation: ${resolved.broken}`)
+    }
+    let document
+    try {
+      document = await presets.readDocument(sourceId)
+    } catch (error) {
+      fail('AGENT_PRESET_UNREADABLE', `Could not read source preset "${sourceId}": ${errorMessage(error)}`)
+    }
+    if (document === null || typeof document !== 'object' || typeof document.content !== 'string') {
+      fail('AGENT_PRESET_UNREADABLE', `Source preset "${sourceId}" has no readable plugin declaration`)
+    }
+
+    let basePluginsYaml = document.content
+    let baseSnapshot
+    const root = this.presetStoreRoot()
+    const safeSourceId = /^[a-z0-9][a-z0-9-]{0,47}$/.test(sourceId)
+    if (typeof root === 'string' && root.length > 0 && safeSourceId) {
+      let generated
+      try {
+        generated = await readGeneratedPreset(root, sourceId)
+      } catch (error) {
+        fail('GENERATED_PRESET_UNREADABLE', `Could not read generated preset "${sourceId}": ${errorMessage(error)}`)
+      }
+      if (generated !== undefined) {
+        basePluginsYaml = generated.basePluginsYaml
+        baseSnapshot = generated.snapshot
+      } else if (PRESET_OVERLAY_LINE.test(document.content)) {
+        fail('SOURCE_PRESET_UNSUPPORTED', `Source preset "${sourceId}" already contains a Context Deck control layer`)
+      }
+    } else if (PRESET_OVERLAY_LINE.test(document.content)) {
+      fail('SOURCE_PRESET_UNSUPPORTED', `Source preset "${sourceId}" already contains a Context Deck control layer`)
+    }
+
+    return {
+      presets,
+      sourceId,
+      name: typeof document.name === 'string' && document.name.length > 0 ? document.name : sourceId,
+      description: typeof document.description === 'string' ? document.description : '',
+      basePluginsYaml,
+      ...(baseSnapshot === undefined ? {} : { baseSnapshot }),
+    }
+  }
+
+  async analyzePresetCreation(sessionId) {
+    const presets = this.ctx.get('agentPresets')
+    if (presets === undefined) fail('AGENT_PRESETS_UNAVAILABLE', 'The agent preset service is unavailable')
+    const manager = this.ctx.get('pluginManager')
+    if (manager === undefined || typeof manager.installBundle !== 'function') {
+      fail('PLUGIN_MANAGER_UNAVAILABLE', 'The profile plugin manager is unavailable')
+    }
+    const root = this.presetStoreRoot()
+    if (typeof root !== 'string' || root.length === 0) {
+      fail('PRESET_STORE_UNAVAILABLE', 'The current profile storage directory is unavailable')
+    }
+    const controller = await this.getController(sessionId)
+    const source = await this.readAgentPresetSource(controller)
+    const sessionConfig = cloneConfig(desiredConfig(controller.record))
+    let sessionOrder
+    if (Array.isArray(sessionConfig.prompt.order)) {
+      const entries = await this.currentOrderEntries(controller, sessionConfig, { includeInheritedCustom: true })
+      sessionOrder = arrangeCustomOrder(entries, sessionConfig.prompt.order).order
+    }
+    const config = composePresetControls(source.baseSnapshot, sessionConfig, sessionOrder)
+    const assembled = await this.snapshot(controller)
+    const guidanceSections = [...new Set((assembled.prompt?.sections ?? [])
+      .filter(section => section.category === 'guidance' && typeof section.name === 'string')
+      .map(section => section.name)
+      .concat(source.baseSnapshot?.guidanceSections ?? []))]
+    let rows
+    try {
+      rows = await presets.list()
+    } catch (error) {
+      fail('AGENT_PRESETS_UNAVAILABLE', `Could not list agent presets: ${errorMessage(error)}`)
+    }
+    return {
+      controller,
+      presets,
+      manager,
+      root,
+      source,
+      config,
+      guidanceSections,
+      existingIds: rows.map(row => row.id),
+      counts: presetConfigCounts(config),
+      hasPending: controller.record.pending !== null,
+      record: controller.record,
+    }
+  }
+
+  async previewAgentPreset(payload) {
+    const body = objectPayload(payload)
+    const sessionId = sessionIdOf(body)
+    try {
+      const data = await this.analyzePresetCreation(sessionId)
+      return {
+        available: true,
+        sourcePreset: {
+          id: data.source.sourceId,
+          name: data.source.name,
+          description: data.source.description,
+        },
+        hasPending: data.hasPending,
+        counts: data.counts,
+        suggestedId: this.suggestPresetId(data.existingIds),
+        existingIds: data.existingIds,
+      }
+    } catch (error) {
+      if (error instanceof DeckError) {
+        const reason = PRESET_PREVIEW_REASONS[error.code]
+        if (reason !== undefined) {
+          return { available: false, reason, message: error.message }
+        }
+      }
+      throw error
+    }
+  }
+
+  async rollbackGeneratedPreset(analysis, presetId, packageName) {
+    let removal
+    try {
+      removal = await analysis.manager.removeBundle(packageName)
+    } catch (error) {
+      return { removed: false, detail: errorMessage(error) }
+    }
+    if (removal?.error !== undefined) {
+      const detail = [removal.error.code, removal.error.diagnostic].filter(Boolean).join(': ')
+      return { removed: false, detail: detail || 'bundle removal failed' }
+    }
+    if (removal?.application === 'restart-required') {
+      return { removed: false, detail: 'bundle removal requires a restart' }
+    }
+    try {
+      await removeGeneratedPreset(analysis.root, presetId)
+    } catch (error) {
+      return { removed: true, detail: errorMessage(error) }
+    }
+    return { removed: true }
+  }
+
+  async handleCreateAgentPreset(payload) {
+    const body = objectPayload(payload)
+    const sessionId = sessionIdOf(body)
+    let name
+    try {
+      name = validatePresetName(text(body.name, 'name', { max: 80 }))
+    } catch (error) {
+      fail('BAD_REQUEST', errorMessage(error))
+    }
+    let description
+    try {
+      description = normalizePresetDescription(text(body.description ?? '', 'description', {
+        allowEmpty: true, max: 400,
+      }))
+    } catch (error) {
+      fail('BAD_REQUEST', errorMessage(error))
+    }
+    const includeSkills = body.includeSkills === undefined ? false : boolean(body.includeSkills, 'includeSkills')
+    let requestedId
+    if (body.presetId !== undefined && body.presetId !== null && body.presetId !== '') {
+      try {
+        requestedId = validatePresetId(text(body.presetId, 'presetId', { max: 48 }).trim())
+      } catch (error) {
+        fail('BAD_REQUEST', errorMessage(error))
+      }
+    }
+
+    const analysis = await this.withSessionLock(sessionId, () => this.analyzePresetCreation(sessionId))
+    const presetId = requestedId ?? this.suggestPresetId(analysis.existingIds)
+    if (analysis.existingIds.includes(presetId)) {
+      fail('PRESET_ID_TAKEN', `An agent preset with id "${presetId}" already exists`)
+    }
+
+    const skillCache = { ...(analysis.source.baseSnapshot?.skillCache ?? {}) }
+    if (includeSkills) {
+      for (const skillName of analysis.config.disabledSkills) {
+        const meta = analysis.record.skillCache?.[skillName] ?? skillCache[skillName]
+        if (meta !== undefined) skillCache[skillName] = meta
+      }
+    }
+
+    let snapshot
+    let files
+    try {
+      snapshot = createPresetSnapshot({
+        presetId,
+        config: analysis.config,
+        includeSkills,
+        skillCache,
+        guidanceSections: analysis.guidanceSections,
+      })
+      files = buildPresetBundleFiles({
+        presetId,
+        name,
+        description,
+        sourcePresetId: analysis.source.sourceId,
+        basePluginsYaml: analysis.source.basePluginsYaml,
+        snapshot,
+      })
+    } catch (error) {
+      fail('PRESET_BUILD_FAILED', errorMessage(error))
+    }
+
+    let directory
+    try {
+      directory = await writeGeneratedPreset(analysis.root, presetId, files)
+    } catch (error) {
+      if (error?.code === 'PRESET_BUNDLE_EXISTS') {
+        fail('PRESET_ID_TAKEN', `An agent preset with id "${presetId}" already exists`)
+      }
+      fail('PRESET_WRITE_FAILED', `Could not write the generated preset bundle: ${errorMessage(error)}`)
+    }
+
+    let result
+    try {
+      result = await analysis.manager.installBundle(directory, {
+        expected: { name: files.packageName, version: '1.0.0' },
+      })
+    } catch (error) {
+      await removeGeneratedPreset(analysis.root, presetId).catch(() => {})
+      fail('PRESET_INSTALL_FAILED', `Could not install the generated preset bundle: ${errorMessage(error)}`)
+    }
+
+    const failureDetail = result?.error === undefined
+      ? undefined
+      : [result.error.code, result.error.diagnostic].filter(Boolean).join(': ') || 'installation did not apply'
+    if (result?.application === 'restart-required') {
+      return {
+        presetId,
+        name,
+        description,
+        sourcePresetId: analysis.source.sourceId,
+        packageName: files.packageName,
+        application: result.application,
+        ...(result.restartReason === undefined ? {} : { restartReason: result.restartReason }),
+        ...(Array.isArray(result.warnings) && result.warnings.length > 0 ? { warnings: result.warnings } : {}),
+      }
+    }
+    if (result?.application !== 'applied') {
+      let rollback = null
+      if (result?.bundle === files.packageName || result?.changed === true) {
+        rollback = await this.rollbackGeneratedPreset(analysis, presetId, files.packageName)
+      } else {
+        try {
+          await removeGeneratedPreset(analysis.root, presetId)
+          rollback = { removed: true }
+        } catch (error) {
+          rollback = { removed: false, detail: errorMessage(error) }
+        }
+      }
+      const suffix = rollback?.removed
+        ? ' The generated bundle was removed.'
+        : ` Rollback incomplete: ${rollback?.detail ?? 'unknown error'}`
+      fail('PRESET_INSTALL_FAILED', `${failureDetail || 'The generated preset bundle did not apply'}.${suffix}`)
+    }
+
+    let verified
+    try {
+      verified = await analysis.presets.resolve(presetId)
+    } catch (error) {
+      const rollback = await this.rollbackGeneratedPreset(analysis, presetId, files.packageName)
+      const suffix = rollback.removed ? ' The generated bundle was removed.' : ` Rollback incomplete: ${rollback.detail ?? 'unknown error'}`
+      fail('PRESET_ACTIVATION_FAILED', `The installed preset could not be resolved: ${errorMessage(error)}.${suffix}`)
+    }
+    if (typeof verified?.broken === 'string' && verified.broken.length > 0) {
+      const rollback = await this.rollbackGeneratedPreset(analysis, presetId, files.packageName)
+      const suffix = rollback.removed ? ' The generated bundle was removed.' : ` Rollback incomplete: ${rollback.detail ?? 'unknown error'}`
+      fail('PRESET_ACTIVATION_FAILED', `The generated agent preset failed activation: ${verified.broken}.${suffix}`)
+    }
+    return {
+      presetId,
+      name,
+      description,
+      sourcePresetId: analysis.source.sourceId,
+      packageName: files.packageName,
+      application: result.application,
+      ...(result.restartReason === undefined ? {} : { restartReason: result.restartReason }),
+      ...(Array.isArray(result.warnings) && result.warnings.length > 0 ? { warnings: result.warnings } : {}),
+    }
+  }
+
+  /** Probe a source preset's visible tool and skill definitions without creating an Agent. */
+  async probePresetCapabilities(presetId, cwd) {
+    const presets = this.ctx.get('agentPresets')
+    if (presets === undefined || typeof presets.acquireScope !== 'function') {
+      return { tools: [], skills: [], warnings: ['The runtime does not expose preset scope probing.'] }
+    }
+    const warnings = []
+    let scope
+    try {
+      scope = await presets.acquireScope(presetId)
+    } catch (error) {
+      return { tools: [], skills: [], warnings: [`Could not probe source preset "${presetId}": ${errorMessage(error)}`] }
+    }
+    try {
+      let tools = []
+      const toolService = this.ctx.get('tools')
+      if (toolService !== undefined) {
+        try {
+          if (typeof toolService.names === 'function') {
+            const names = toolService.names(scope.key)
+            tools = [...new Set([
+              ...(names?.known ?? []),
+              ...(names?.restrictable ?? []),
+            ])].filter(name => typeof name === 'string' && name.length > 0)
+          } else {
+            tools = [...new Set((toolService.getAll(scope.key) ?? [])
+              .map(definition => definition?.name)
+              .filter(name => typeof name === 'string' && name.length > 0))]
+          }
+        } catch (error) {
+          warnings.push(`Could not list tools from source preset "${presetId}": ${errorMessage(error)}`)
+        }
+      }
+      let skills = []
+      const skillService = this.ctx.get('skills')
+      if (skillService !== undefined) {
+        try {
+          const lookup = { scope: scope.key, ...(typeof cwd === 'string' && cwd.length > 0 ? { cwd } : {}) }
+          const snapshot = await skillService.snapshot(lookup)
+          skills = [...new Set((snapshot?.skills ?? [])
+            .filter(skill => skill.invocation?.modelInvocable === true || skill.invocation?.userInvocable === true)
+            .map(skill => skill.name)
+            .filter(name => typeof name === 'string' && name.length > 0))]
+        } catch (error) {
+          warnings.push(`Could not list skills from source preset "${presetId}": ${errorMessage(error)}`)
+        }
+      }
+      return { tools: tools.sort((a, b) => a.localeCompare(b)), skills: skills.sort((a, b) => a.localeCompare(b)), warnings }
+    } finally {
+      try {
+        if (typeof scope[Symbol.asyncDispose] === 'function') await scope[Symbol.asyncDispose]()
+      } catch { /* best effort */ }
+    }
+  }
+
+  catalogToolNames() {
+    const names = new Set()
+    for (const feature of PRESET_CATALOG.features) {
+      for (const name of feature.tools ?? []) names.add(name)
+    }
+    for (const name of ['list_subagent_models', 'subagent', 'subagent_fork', 'send_message', 'wait_agent', 'list_agents']) names.add(name)
+    names.delete('run_code')
+    return [...names]
+  }
+
+  uniqueScenarioNameIn(scenarios, baseName) {
+    const base = (typeof baseName === 'string' && baseName.trim().length > 0 ? baseName.trim() : 'Agent').slice(0, 80)
+    const taken = new Set(scenarios.map(item => item.name.toLocaleLowerCase()))
+    if (!taken.has(base.toLocaleLowerCase())) return base
+    let index = 2
+    while (true) {
+      const suffix = ` (${index})`
+      const candidate = `${base.slice(0, 80 - suffix.length)}${suffix}`
+      if (!taken.has(candidate.toLocaleLowerCase())) return candidate
+      index += 1
+    }
+  }
+
+  async removeScenarioRecord(id) {
+    await this.updateGlobal(state => {
+      if (!state.scenarios.some(item => item.id === id)) return state
+      return { ...state, scenarios: state.scenarios.filter(item => item.id !== id) }
+    })
+  }
+
+  /** Everything the Agent tab needs to start authoring without touching a preset. */
+  async agentPresetWorkspace(payload) {
+    const body = payload === undefined || payload === null ? {} : objectPayload(payload)
+    const sessionId = typeof body.sessionId === 'string' && body.sessionId.length > 0 ? body.sessionId : undefined
+    const presetsService = this.ctx.get('agentPresets')
+    const manager = this.ctx.get('pluginManager')
+    let controller
+    let sessionError
+    if (sessionId !== undefined) {
+      try { controller = await this.getController(sessionId) } catch (error) { sessionError = errorMessage(error) }
+    }
+    let presets = []
+    if (presetsService !== undefined) {
+      try {
+        presets = await presetsService.list()
+      } catch (error) {
+        sessionError = sessionError ?? errorMessage(error)
+      }
+    }
+    let currentPresetId = null
+    if (controller !== undefined && presetsService !== undefined) {
+      try { currentPresetId = presetsService.composedPreset(controller.agent.ctx) ?? null } catch { /* unavailable */ }
+    }
+    let snap = null
+    if (controller !== undefined) {
+      try { snap = await this.snapshot(controller) } catch (error) { sessionError = sessionError ?? errorMessage(error) }
+    }
+    const tools = new Set(this.catalogToolNames())
+    for (const item of snap?.tools?.catalog ?? []) if (typeof item?.name === 'string') tools.add(item.name)
+    for (const item of snap?.tools?.items ?? []) if (typeof item?.name === 'string') tools.add(item.name)
+    const skills = new Set()
+    for (const item of snap?.skills?.catalog ?? []) if (typeof item?.name === 'string') skills.add(item.name)
+    for (const item of snap?.skills?.items ?? []) if (typeof item?.name === 'string') skills.add(item.name)
+    tools.delete('run_code')
+    const existingIds = presets.map(item => item.id)
+    const scenarios = this.scenarios.map(scenario => ({
+      id: scenario.id,
+      name: scenario.name,
+      kind: scenario.kind ?? 'full',
+      ...(scenario.boundPresetId === undefined ? {} : { boundPresetId: scenario.boundPresetId }),
+      config: cloneConfig(scenario.config),
+      ...(scenario.createdAt === undefined ? {} : { createdAt: scenario.createdAt }),
+      ...(scenario.updatedAt === undefined ? {} : { updatedAt: scenario.updatedAt }),
+    }))
+    const available = presetsService !== undefined
+    const canInstall = manager !== undefined && typeof manager.installBundle === 'function'
+      && typeof manager.removeBundle === 'function' && this.presetStoreRoot() !== undefined
+    return {
+      available,
+      canInstall,
+      reason: !available
+        ? 'agent-preset-service-unavailable'
+        : !canInstall ? 'plugin-manager-unavailable' : undefined,
+      sessionAvailable: controller !== undefined,
+      ...(sessionError === undefined ? {} : { sessionError }),
+      currentPresetId,
+      suggestedPresetId: this.suggestPresetId(existingIds),
+      presets: presets.map(item => ({
+        id: item.id,
+        ...(typeof item.name === 'string' ? { name: item.name } : {}),
+        ...(typeof item.description === 'string' ? { description: item.description } : {}),
+        ...(typeof item.order === 'number' ? { order: item.order } : {}),
+        ...(typeof item.broken === 'string' && item.broken.length > 0 ? { broken: item.broken } : {}),
+      })),
+      catalog: PRESET_CATALOG,
+      tools: [...tools].sort((a, b) => a.localeCompare(b)),
+      skills: [...skills].sort((a, b) => a.localeCompare(b)),
+      assets: structuredClone(this.assets),
+      scenarios,
+      ...(controller === undefined ? {} : { currentPrompt: normalizePromptConfig(structuredClone(desiredConfig(controller.record).prompt)) }),
+    }
+  }
+
+  async draftFromPresetSource(sourceId, suggestedPresetId, cwd) {
+    const presets = this.ctx.get('agentPresets')
+    if (presets === undefined) fail('AGENT_PRESETS_UNAVAILABLE', 'The agent preset service is unavailable')
+    let resolved
+    try {
+      resolved = await presets.resolve(sourceId)
+    } catch (error) {
+      fail('AGENT_PRESET_UNREADABLE', `Could not resolve source preset "${sourceId}": ${errorMessage(error)}`)
+    }
+    if (typeof resolved?.broken === 'string' && resolved.broken.length > 0) {
+      fail('AGENT_PRESET_BROKEN', `Source agent preset "${sourceId}" failed activation: ${resolved.broken}`)
+    }
+    let document
+    try {
+      document = await presets.readDocument(sourceId)
+    } catch (error) {
+      fail('AGENT_PRESET_UNREADABLE', `Could not read source preset "${sourceId}": ${errorMessage(error)}`)
+    }
+    if (document === null || typeof document !== 'object' || typeof document.content !== 'string') {
+      fail('AGENT_PRESET_UNREADABLE', `Source preset "${sourceId}" has no readable plugin declaration`)
+    }
+    let parsed
+    try {
+      parsed = parseEntryYaml(document.content)
+    } catch (error) {
+      fail('AGENT_PRESET_UNREADABLE', `Source preset "${sourceId}" uses YAML outside the supported entry subset: ${errorMessage(error)}`)
+    }
+    if (parsed !== undefined && !Array.isArray(parsed)) {
+      fail('AGENT_PRESET_UNREADABLE', `Source preset "${sourceId}" composition is not a plugin list`)
+    }
+    let extracted
+    try {
+      extracted = extractPresetControls(parsed ?? [])
+    } catch (error) {
+      fail('AGENT_PRESET_UNREADABLE', `Could not inspect source preset "${sourceId}": ${errorMessage(error)}`)
+    }
+    const control = extracted.controls.find(item => item.version === PRESET_CONTROL_VERSION) ?? extracted.controls[0]
+    const probe = await this.probePresetCapabilities(sourceId, cwd)
+    const warnings = [...probe.warnings]
+    let allowedTools
+    let allowedSkills
+    let prompt = emptyPromptConfig()
+    let promptSource = 'empty'
+    const generated = await this.generatedPresetDefaults(sourceId, { fresh: true })
+    if (control?.version === PRESET_CONTROL_VERSION) {
+      if (generated !== null) {
+        allowedTools = [...generated.allowedTools]
+        allowedSkills = [...generated.allowedSkills]
+        prompt = normalizePromptConfig(structuredClone(generated.prompt))
+        promptSource = 'preset-default'
+      } else {
+        allowedTools = [...control.allowedTools]
+        allowedSkills = [...control.allowedSkills]
+        const scenario = this.promptScenarioForPreset(sourceId)
+        if (scenario !== undefined) {
+          prompt = normalizePromptConfig(structuredClone(scenario.config.prompt))
+          promptSource = 'linked-scenario'
+        }
+      }
+    } else if (control !== undefined) {
+      allowedTools = probe.tools.filter(name => !control.disabledTools.includes(name) && name !== 'run_code')
+      allowedSkills = probe.skills.filter(name => !control.disabledSkills.includes(name))
+      prompt = normalizePromptConfig(control.prompt)
+      promptSource = 'legacy-snapshot'
+    } else {
+      allowedTools = probe.tools.filter(name => name !== 'run_code')
+      allowedSkills = probe.skills
+    }
+    const sourceName = typeof document.name === 'string' && document.name.trim().length > 0
+      ? document.name.trim().slice(0, 80)
+      : sourceId
+    return {
+      suggestedPresetId,
+      promptSource,
+      warnings,
+      availableTools: [...new Set([...probe.tools, ...allowedTools, ...this.catalogToolNames()])].filter(name => name !== 'run_code').sort((a, b) => a.localeCompare(b)),
+      availableSkills: [...new Set([...probe.skills, ...allowedSkills])].sort((a, b) => a.localeCompare(b)),
+      draft: {
+        format: 2,
+        presetId: suggestedPresetId,
+        name: sourceName,
+        description: typeof document.description === 'string' ? document.description : '',
+        plugins: extracted.plugins,
+        allowedTools: sortedStrings(allowedTools),
+        allowedSkills: sortedStrings(allowedSkills),
+        prompt,
+        source: { kind: 'preset', presetId: sourceId },
+      },
+    }
+  }
+
+  async draftFromSessionSource(controller, suggestedPresetId) {
+    const presets = this.ctx.get('agentPresets')
+    let sourcePresetId = null
+    if (presets !== undefined) {
+      try { sourcePresetId = presets.composedPreset(controller.agent.ctx) ?? null } catch { /* none */ }
+    }
+    const warnings = []
+    let plugins = []
+    let sourceName = sourcePresetId ?? 'Session'
+    let description = ''
+    let baseAllowedTools = []
+    let baseAllowedSkills = []
+    if (sourcePresetId !== null) {
+      const cwd = typeof controller.agent.session?.header?.cwd === 'string'
+        ? controller.agent.session.header.cwd
+        : undefined
+      const fromPreset = await this.draftFromPresetSource(sourcePresetId, suggestedPresetId, cwd)
+      plugins = fromPreset.draft.plugins
+      sourceName = fromPreset.draft.name
+      description = fromPreset.draft.description
+      baseAllowedTools = fromPreset.draft.allowedTools
+      baseAllowedSkills = fromPreset.draft.allowedSkills
+      warnings.push(...fromPreset.warnings.filter(item => typeof item === 'string' && item.includes('Prompt scenario') === false))
+    } else {
+      warnings.push('The current session has no composed Agent Preset; only its current controls and available tools are copied.')
+    }
+    const desired = desiredConfig(controller.record)
+    let visibleTools = []
+    try { visibleTools = controller.visibleToolDefinitions().map(definition => definition.name) } catch { visibleTools = [] }
+    let visibleSkills = []
+    try {
+      const snap = await controller.skillSnapshot()
+      visibleSkills = (snap?.skills ?? [])
+        .filter(skill => skill.invocation?.modelInvocable === true || skill.invocation?.userInvocable === true)
+        .map(skill => skill.name)
+    } catch { /* no skill catalog */ }
+    const disabledTools = new Set(desired.disabledTools)
+    const disabledSkills = new Set(desired.disabledSkills)
+    const allowedTools = sortedStrings([...new Set([...baseAllowedTools, ...visibleTools])]
+      .filter(name => name !== 'run_code' && !disabledTools.has(name)))
+    const allowedSkills = sortedStrings([...new Set([...baseAllowedSkills, ...visibleSkills])]
+      .filter(name => !disabledSkills.has(name)))
+    const prompt = normalizePromptConfig(structuredClone(desired.prompt))
+    return {
+      suggestedPresetId,
+      promptSource: 'session',
+      warnings,
+      availableTools: allowedTools,
+      availableSkills: allowedSkills,
+      draft: {
+        format: 2,
+        presetId: suggestedPresetId,
+        name: sourceName.slice(0, 80),
+        description,
+        plugins,
+        allowedTools,
+        allowedSkills,
+        prompt,
+        source: { kind: 'session' },
+      },
+    }
+  }
+
+  async agentPresetSource(payload) {
+    const body = objectPayload(payload)
+    const sessionId = typeof body.sessionId === 'string' && body.sessionId.length > 0 ? body.sessionId : undefined
+    const sourceInput = body.source === undefined || body.source === null ? { kind: 'blank' } : objectPayload(body.source)
+    const kind = sourceInput.kind
+    if (kind !== 'blank' && kind !== 'preset' && kind !== 'session') {
+      fail('BAD_REQUEST', 'source.kind must be "blank", "preset", or "session"')
+    }
+    const presets = this.ctx.get('agentPresets')
+    const existing = presets === undefined ? [] : await presets.list()
+    const suggestedPresetId = this.suggestPresetId(existing.map(item => item.id))
+    if (kind === 'blank') {
+      return {
+        suggestedPresetId,
+        promptSource: 'empty',
+        warnings: [],
+        availableTools: [],
+        availableSkills: [],
+        draft: {
+          format: 2,
+          presetId: suggestedPresetId,
+          name: '',
+          description: '',
+          plugins: [],
+          allowedTools: [],
+          allowedSkills: [],
+          prompt: emptyPromptConfig(),
+          source: { kind: 'blank' },
+        },
+      }
+    }
+    let controller
+    let cwd
+    if (sessionId !== undefined) {
+      try {
+        controller = await this.getController(sessionId)
+        if (typeof controller.agent.session?.header?.cwd === 'string') cwd = controller.agent.session.header.cwd
+      } catch (error) {
+        fail('SESSION_INACTIVE', `Could not read the active session: ${errorMessage(error)}`)
+      }
+    }
+    if (kind === 'preset') {
+      const sourceId = text(sourceInput.presetId, 'source.presetId', { max: 200 })
+      return await this.draftFromPresetSource(sourceId, suggestedPresetId, cwd)
+    }
+    if (controller === undefined) fail('SESSION_INACTIVE', 'A session is required to copy the current session state')
+    return await this.draftFromSessionSource(controller, suggestedPresetId)
+  }
+
+  async agentPresetCompositionYaml(payload) {
+    const body = objectPayload(payload)
+    try {
+      return { yaml: serializeComposition(body.plugins ?? []) }
+    } catch (error) {
+      fail('INVALID_COMPOSITION', errorMessage(error))
+    }
+  }
+
+  async agentPresetCompositionFromYaml(payload) {
+    const body = objectPayload(payload)
+    const yaml = text(body.yaml, 'yaml', { allowEmpty: true, max: 1_000_000 })
+    try {
+      return { plugins: parseCompositionYaml(yaml) }
+    } catch (error) {
+      fail('INVALID_COMPOSITION', errorMessage(error))
+    }
+  }
+
+  async rollbackV2Creation({ root, presetId, files, manager, installedChanged, written }) {
+    const problems = []
+    if (installedChanged && manager !== undefined && typeof manager.removeBundle === 'function') {
+      try {
+        const removal = await manager.removeBundle(files.packageName)
+        if (removal?.error !== undefined) {
+          problems.push([removal.error.code, removal.error.diagnostic].filter(Boolean).join(': ') || 'bundle removal failed')
+        } else if (removal?.application === 'restart-required') {
+          problems.push('bundle removal requires a restart')
+        }
+      } catch (error) {
+        problems.push(`bundle removal failed: ${errorMessage(error)}`)
+      }
+    }
+    if (written) {
+      try {
+        await removeGeneratedPreset(root, presetId)
+      } catch (error) {
+        problems.push(`generated files could not be removed: ${errorMessage(error)}`)
+      }
+    }
+    return problems
+  }
+
+  hasHmr() {
+    return this.ctx.get('hmr') !== undefined
+  }
+
+  async withPresetLock(presetId, task) {
+    const previous = this.presetLocks.get(presetId) ?? Promise.resolve()
+    const run = previous.catch(() => {}).then(task)
+    this.presetLocks.set(presetId, run.catch(() => {}))
+    return await run
+  }
+
+  async loadManagedPreset(presetId) {
+    const root = this.presetStoreRoot()
+    if (typeof root !== 'string' || root.length === 0) {
+      fail('PRESET_STORE_UNAVAILABLE', 'The current profile storage directory is unavailable')
+    }
+    let record
+    try {
+      record = await readGeneratedPresetRecord(root, presetId)
+    } catch (error) {
+      fail('PRESET_UNREADABLE', `Could not read generated preset "${presetId}": ${errorMessage(error)}`)
+    }
+    if (record === undefined) {
+      fail('PRESET_NOT_MANAGED', `Preset "${presetId}" is not a Context Deck generated preset`)
+    }
+    return { root, record }
+  }
+
+  async managedDefaultPresetId(presets) {
+    if (presets === undefined) return undefined
+    try {
+      if (typeof presets.defaultId === 'string') return presets.defaultId
+    } catch { /* fall through to the roster */ }
+    try {
+      if (typeof presets.remoteExportList === 'function') {
+        const roster = await presets.remoteExportList()
+        return roster?.presets?.find(item => item.isDefault === true)?.id
+      }
+    } catch { /* no default is known */ }
+    return undefined
+  }
+
+  async managedBundleMap(names) {
+    const manager = this.ctx.get('pluginManager')
+    if (manager === undefined || typeof manager.listBundles !== 'function' || names.length === 0) return new Map()
+    try {
+      const list = await manager.listBundles({ names })
+      return new Map((Array.isArray(list) ? list : []).map(item => [item.name, item]))
+    } catch (error) {
+      this.warn(`listing generated preset bundles failed: ${errorMessage(error)}`)
+      return new Map()
+    }
+  }
+
+  livePresetUsers() {
+    const users = new Map()
+    const agents = this.ctx.get('agents')
+    const presets = this.ctx.get('agentPresets')
+    if (agents === undefined || presets === undefined) return users
+    let list = []
+    try { list = agents.list() ?? [] } catch { return users }
+    for (const agent of list) {
+      try {
+        const id = presets.composedPreset(agent.ctx)
+        if (typeof id === 'string' && id.length > 0) users.set(id, (users.get(id) ?? 0) + 1)
+      } catch { /* unavailable agents do not count */ }
+    }
+    return users
+  }
+
+  managedPresetRevision(record, pending) {
+    const hash = createHash('sha256')
+    hash.update(record?.metadataText ?? (record?.metadata ? JSON.stringify(record.metadata) : ''))
+    hash.update(record?.patchYaml ?? record?.basePluginsYaml ?? '')
+    hash.update(record?.draftJson ?? '')
+    hash.update(record?.snapshotJson ?? JSON.stringify(record?.snapshot ?? null))
+    hash.update(JSON.stringify(pending ?? null))
+    return hash.digest('hex')
+  }
+
+  async managedPresetInventory() {
+    const root = this.presetStoreRoot()
+    if (typeof root !== 'string' || root.length === 0) return { managed: [], warnings: [] }
+    let listed
+    try {
+      listed = await listGeneratedPresets(root)
+    } catch (error) {
+      return { managed: [], warnings: [`Could not list generated presets: ${errorMessage(error)}`] }
+    }
+    const warnings = []
+    const records = []
+    for (const entry of listed) {
+      if (entry.record !== undefined) records.push(entry.record)
+      else warnings.push(`Generated preset "${entry.presetId}" could not be read: ${entry.error ?? 'unknown error'}`)
+    }
+    const presets = this.ctx.get('agentPresets')
+    let rows = []
+    if (presets !== undefined) {
+      try { rows = await presets.list() } catch (error) { warnings.push(`Could not list agent presets: ${errorMessage(error)}`) }
+    }
+    const rowById = new Map(rows.map(row => [row.id, row]))
+    const bundleMap = await this.managedBundleMap(records.map(record => record.metadata.packageName))
+    const defaultId = await this.managedDefaultPresetId(presets)
+    const liveUsers = this.livePresetUsers()
+    const manager = this.ctx.get('pluginManager')
+    const canManageBundles = manager !== undefined
+      && typeof manager.installBundle === 'function' && typeof manager.removeBundle === 'function'
+    const managed = records.map((record) => {
+      const presetId = record.metadata.presetId
+      const row = rowById.get(presetId)
+      const bundle = bundleMap.get(record.metadata.packageName)
+      const pendingItems = this.maintenance.filter(item => item.presetId === presetId)
+      const pending = pendingItems.find(item => item.kind === 'delete') ?? pendingItems[0]
+      const format = record.format
+      const isDefault = defaultId === presetId
+      const draft = record.draft ?? null
+      const preferDraft = pending?.kind === 'prompt-update' || pending?.kind === 'update'
+      const name = (preferDraft ? draft?.name : row?.name) ?? row?.name ?? draft?.name ?? presetId
+      const description = (preferDraft ? draft?.description : row?.description) ?? row?.description ?? draft?.description ?? ''
+      const pendingDelete = pending?.kind === 'delete'
+      const canEdit = format === 2 && row !== undefined && canManageBundles && !pendingDelete
+      const canDelete = canManageBundles && !isDefault && !pendingDelete
+      const health = pendingDelete
+        ? 'pending-delete'
+        : pending !== undefined ? 'pending-update' : typeof row?.broken === 'string' && row.broken.length > 0
+          ? 'broken' : row === undefined ? 'unavailable' : 'ok'
+      return {
+        presetId,
+        name,
+        description,
+        format,
+        legacy: format === 1,
+        packageName: record.metadata.packageName,
+        ...(typeof draft?.source?.presetId === 'string'
+          ? { sourcePresetId: draft.source.presetId }
+          : record.metadata.sourcePresetId === undefined ? {} : { sourcePresetId: record.metadata.sourcePresetId }),
+        defaultToolCount: draft?.allowedTools?.length ?? record.metadata.allowedTools?.length ?? 0,
+        defaultSkillCount: draft?.allowedSkills?.length ?? record.metadata.allowedSkills?.length ?? 0,
+        health,
+        ...(typeof row?.broken === 'string' && row.broken.length > 0 ? { broken: row.broken } : {}),
+        isDefault,
+        liveSessions: liveUsers.get(presetId) ?? 0,
+        installed: bundle?.installed ?? null,
+        enabled: bundle?.enabled ?? null,
+        canEdit,
+        canDelete,
+        ...(isDefault ? { deleteBlockedReason: 'default-preset' }
+          : pendingDelete ? { deleteBlockedReason: 'delete-pending' }
+            : !canManageBundles ? { deleteBlockedReason: 'plugin-manager-unavailable' } : {}),
+        pending: pending === undefined ? null : pending.kind === 'delete' ? 'delete' : 'update',
+        ...(pending?.lastError === undefined ? {} : { pendingError: pending.lastError }),
+        ...(record.metadata.updatedAt === undefined && record.metadata.createdAt === undefined
+          ? {}
+          : { updatedAt: record.metadata.updatedAt ?? record.metadata.createdAt }),
+      }
+    }).sort((a, b) => a.name.localeCompare(b.name) || a.presetId.localeCompare(b.presetId))
+    return { managed, warnings, hasHmr: this.hasHmr(), defaultPresetId: defaultId }
+  }
+
+  async agentPresetManagement() {
+    const inventory = await this.managedPresetInventory()
+    return {
+      managed: inventory.managed,
+      warnings: inventory.warnings,
+      hasHmr: inventory.hasHmr,
+      ...(inventory.defaultPresetId === undefined ? {} : { defaultPresetId: inventory.defaultPresetId }),
+    }
+  }
+
+  async findPresetReferences(targetId) {
+    const presets = this.ctx.get('agentPresets')
+    if (presets === undefined) return []
+    let rows
+    try { rows = await presets.list() } catch { return [] }
+    const references = []
+    for (const row of rows) {
+      if (row.id === targetId) continue
+      try {
+        const document = await presets.readDocument(row.id)
+        const parsed = parseEntryYaml(document.content)
+        if (parsed !== undefined && valueReferencesPreset(parsed, targetId)) references.push(row.id)
+      } catch { /* unreadable presets cannot contribute a reliable reference */ }
+    }
+    return sortedStrings(references)
+  }
+
+  async agentPresetDeletePreflight(payload) {
+    const body = objectPayload(payload)
+    const presetId = text(body.presetId, 'presetId', { max: 200 })
+    const inventory = await this.managedPresetInventory()
+    const item = inventory.managed.find(entry => entry.presetId === presetId)
+    if (item === undefined) fail('PRESET_NOT_MANAGED', `Preset "${presetId}" is not a Context Deck generated preset`)
+    const referencedBy = await this.findPresetReferences(presetId)
+    const warnings = []
+    if (item.liveSessions > 0) {
+      warnings.push(`This preset is currently used by ${item.liveSessions} live session${item.liveSessions === 1 ? '' : 's'}; those sessions keep the old composition until closed.`)
+    }
+    if (referencedBy.length > 0) {
+      warnings.push(`Other presets reference this preset: ${referencedBy.join(', ')}.`)
+    }
+    return {
+      ...item,
+      referencedBy,
+      warnings,
+      canDelete: item.canDelete,
+      ...(item.deleteBlockedReason === undefined ? {} : { blockedReason: item.deleteBlockedReason }),
+    }
+  }
+
+  async agentPresetEditSource(payload) {
+    const body = objectPayload(payload)
+    const presetId = text(body.presetId, 'presetId', { max: 200 })
+    return await this.withPresetLock(presetId, async () => {
+      const { root, record } = await this.loadManagedPreset(presetId)
+      if (record.format !== 2) fail('PRESET_NOT_EDITABLE', 'Legacy generated presets are read-only; delete it or copy it into a V2 preset')
+      const pendingItems = this.maintenance.filter(item => item.presetId === presetId)
+      if (pendingItems.some(item => item.kind === 'delete')) {
+        fail('PRESET_DELETE_PENDING', 'This preset is waiting for a restart to finish deletion')
+      }
+      const pending = pendingItems[0]
+      const presets = this.ctx.get('agentPresets')
+      if (presets === undefined) fail('AGENT_PRESETS_UNAVAILABLE', 'The agent preset service is unavailable')
+      let rows
+      try { rows = await presets.list() } catch (error) { fail('AGENT_PRESETS_UNAVAILABLE', `Could not list agent presets: ${errorMessage(error)}`) }
+      const row = rows.find(item => item.id === presetId)
+      if (row === undefined) fail('PRESET_NOT_AVAILABLE', 'This generated preset is not currently available in the preset list')
+      const warnings = []
+      const draftBase = record.draft === null ? null : structuredClone(record.draft)
+      let draft = null
+      let document
+      const stagedUpdate = pending?.kind === 'update' || pending?.kind === 'prompt-update'
+      if (stagedUpdate && draftBase === null) {
+        fail('PRESET_UNREADABLE', 'The staged preset draft is missing or unreadable')
+      }
+      if (stagedUpdate && draftBase !== null) {
+        draft = normalizePresetDraft(draftBase)
+        if (pending?.kind === 'prompt-update') {
+          draft.prompt = normalizePromptConfig(structuredClone(pending.prompt))
+        }
+        warnings.push('A saved update is waiting for a restart; the latest saved draft is shown.')
+      } else {
+        try {
+          document = await presets.readDocument(presetId)
+        } catch (error) {
+          warnings.push(`Could not read the active preset declaration: ${errorMessage(error)}`)
+        }
+      }
+      if (draft === null && document !== undefined && typeof document?.content === 'string') {
+        try {
+          const parsed = parseEntryYaml(document.content)
+          if (parsed !== undefined && !Array.isArray(parsed)) throw new Error('composition is not a plugin list')
+          const extracted = extractPresetControls(parsed ?? [])
+          const control = extracted.controls.find(item => item.version === PRESET_CONTROL_VERSION) ?? extracted.controls[0]
+          draft = normalizePresetDraft({
+            format: 2,
+            presetId,
+            name: row.name ?? draftBase?.name ?? presetId,
+            description: row.description ?? draftBase?.description ?? '',
+            plugins: extracted.plugins,
+            allowedTools: draftBase?.allowedTools
+              ?? (control?.version === PRESET_CONTROL_VERSION ? control.allowedTools : []),
+            allowedSkills: draftBase?.allowedSkills
+              ?? (control?.version === PRESET_CONTROL_VERSION ? control.allowedSkills : []),
+            prompt: draftBase?.prompt ?? emptyPromptConfig(),
+            source: draftBase?.source ?? (typeof record.metadata.sourcePresetId === 'string'
+              ? { kind: 'preset', presetId: record.metadata.sourcePresetId }
+              : { kind: 'blank' }),
+          })
+        } catch (error) {
+          warnings.push(`Could not inspect the active preset declaration: ${errorMessage(error)}; the last saved draft is used.`)
+          draft = null
+        }
+      }
+      if (draft === null) {
+        if (draftBase === null) fail('PRESET_UNREADABLE', 'Neither the active preset declaration nor the saved draft is readable')
+        try {
+          draft = normalizePresetDraft(draftBase)
+        } catch (error) {
+          fail('PRESET_UNREADABLE', `The saved preset draft is invalid: ${errorMessage(error)}`)
+        }
+        if (pending?.kind === 'prompt-update') {
+          draft.prompt = normalizePromptConfig(structuredClone(pending.prompt))
+        }
+      }
+      const availableTools = new Set([...this.catalogToolNames(), ...draft.allowedTools])
+      const availableSkills = new Set(draft.allowedSkills)
+      try {
+        const probe = await this.probePresetCapabilities(presetId, undefined)
+        for (const name of probe.tools) availableTools.add(name)
+        for (const name of probe.skills) availableSkills.add(name)
+        warnings.push(...probe.warnings)
+      } catch (error) {
+        warnings.push(`Could not probe the current preset capabilities: ${errorMessage(error)}`)
+      }
+      return {
+        presetId,
+        format: 2,
+        name: draft.name,
+        description: draft.description,
+        packageName: record.metadata.packageName,
+        liveSessions: this.livePresetUsers().get(presetId) ?? 0,
+        revision: this.managedPresetRevision(record, pending),
+        draft,
+        availableTools: [...availableTools].sort((a, b) => a.localeCompare(b)),
+        availableSkills: [...availableSkills].sort((a, b) => a.localeCompare(b)),
+        warnings,
+      }
+    })
+  }
+
+  async replaceBoundPromptScenario({ presetId, scenarioId, scenarioName, prompt, now }) {
+    let savedName = scenarioName
+    await this.updateGlobal(state => {
+      const index = state.scenarios.findIndex(item => item.id === scenarioId)
+      if (index !== -1) {
+        const existing = state.scenarios[index]
+        if ((existing.kind ?? 'full') !== 'prompt'
+          || (existing.boundPresetId !== undefined && existing.boundPresetId !== presetId)) {
+          fail('SCENARIO_ID_TAKEN', 'The linked prompt scenario id belongs to another scenario')
+        }
+        savedName = existing.name
+        const scenarios = [...state.scenarios]
+        scenarios[index] = {
+          ...existing,
+          kind: 'prompt',
+          boundPresetId: presetId,
+          config: { disabledTools: [], disabledSkills: [], prompt: structuredClone(prompt) },
+          updatedAt: now,
+        }
+        return { ...state, scenarios }
+      }
+      savedName = this.uniqueScenarioNameIn(state.scenarios, scenarioName || presetId)
+      const scenario = {
+        id: scenarioId,
+        name: savedName,
+        kind: 'prompt',
+        boundPresetId: presetId,
+        config: { disabledTools: [], disabledSkills: [], prompt: structuredClone(prompt) },
+        createdAt: now,
+        updatedAt: now,
+      }
+      return { ...state, scenarios: [...state.scenarios, scenario] }
+    })
+    return { scenarioId, scenarioName: savedName }
+  }
+
+  async removeBoundPromptScenarios(presetId) {
+    let removed = 0
+    await this.updateGlobal(state => {
+      const scenarios = state.scenarios.filter((item) => {
+        if (item.boundPresetId !== presetId) return true
+        removed += 1
+        return false
+      })
+      return removed === 0 ? state : { ...state, scenarios }
+    })
+    return removed
+  }
+
+  /** Bound prompt scenarios belonged to the old "preset owns a scenario" model. */
+  async removeLegacyBoundPromptScenarios() {
+    const bound = this.scenarios.some(item => (item.kind ?? 'full') === 'prompt'
+      && typeof item.boundPresetId === 'string' && item.boundPresetId.length > 0)
+    if (!bound) return 0
+    let removed = 0
+    await this.updateGlobal(state => {
+      const scenarios = state.scenarios.filter((item) => {
+        const isBoundPrompt = (item.kind ?? 'full') === 'prompt'
+          && typeof item.boundPresetId === 'string' && item.boundPresetId.length > 0
+        if (isBoundPrompt) removed += 1
+        return !isBoundPrompt
+      })
+      return removed === 0 ? state : { ...state, scenarios }
+    })
+    return removed
+  }
+
+  async clearPresetMaintenance(presetId) {
+    await this.updateGlobal(state => {
+      const maintenance = state.maintenance.filter(item => item.presetId !== presetId)
+      return maintenance.length === state.maintenance.length ? state : { ...state, maintenance }
+    })
+  }
+
+  async putPresetMaintenance(record, replaceKinds) {
+    await this.updateGlobal(state => ({
+      ...state,
+      maintenance: [
+        ...state.maintenance.filter(item => item.presetId !== record.presetId || !replaceKinds.includes(item.kind)),
+        record,
+      ],
+    }))
+  }
+
+  async removePresetMaintenance(id) {
+    await this.updateGlobal(state => {
+      const maintenance = state.maintenance.filter(item => item.id !== id)
+      return maintenance.length === state.maintenance.length ? state : { ...state, maintenance }
+    })
+  }
+
+  async markPresetMaintenanceError(id, message) {
+    await this.updateGlobal(state => ({
+      ...state,
+      maintenance: state.maintenance.map(item => item.id === id
+        ? { ...item, lastError: message, updatedAt: timestamp() }
+        : item),
+    }))
+  }
+
+  async updateManagedPresetHmr({ root, record, presets, manager, draft, files }) {
+    const presetId = draft.presetId
+    const packageName = record.metadata.packageName
+    let fileBackup = null
+    let bundleDirty = false
+    const warnings = []
+    try {
+      const replaced = await replaceGeneratedPresetV2(root, presetId, files)
+      fileBackup = replaced.backup
+      const removal = await manager.removeBundle(packageName)
+      if (!changeApplied(removal)) {
+        throw new Error(changeDiagnostic(removal, 'The profile plugin manager could not remove the previous bundle'))
+      }
+      bundleDirty = true
+      const installation = await manager.installBundle(join(root, presetId), {
+        expected: { name: packageName, version: '1.0.0' },
+      })
+      if (!changeApplied(installation)) {
+        throw new Error(changeDiagnostic(installation, 'The updated preset bundle did not apply'))
+      }
+      let verified
+      try {
+        verified = await presets.resolve(presetId)
+      } catch (error) {
+        throw new Error(`The updated preset could not be resolved: ${errorMessage(error)}`)
+      }
+      if (typeof verified?.broken === 'string' && verified.broken.length > 0) {
+        throw new Error(`The updated preset failed activation: ${verified.broken}`)
+      }
+      this.presetDefaultsCache.delete(presetId)
+      try {
+        await this.clearPresetMaintenance(presetId)
+      } catch (error) {
+        warnings.push(`Pending maintenance could not be cleared: ${errorMessage(error)}`)
+      }
+      await discardGeneratedPresetBackup(fileBackup).catch(error => {
+        warnings.push(`The previous bundle backup could not be removed: ${errorMessage(error)}`)
+      })
+      let revision
+      try {
+        const fresh = await readGeneratedPresetV2(root, presetId)
+        if (fresh !== undefined) {
+          revision = this.managedPresetRevision(fresh, this.maintenance.find(item => item.presetId === presetId))
+        }
+      } catch { /* the saved result is still authoritative */ }
+      return {
+        presetId,
+        name: draft.name,
+        description: draft.description,
+        packageName,
+        defaultToolCount: draft.allowedTools.length,
+        defaultSkillCount: draft.allowedSkills.length,
+        application: 'applied',
+        ...(revision === undefined ? {} : { revision }),
+        ...(warnings.length === 0 ? {} : { warnings }),
+      }
+    } catch (error) {
+      const problems = []
+      if (bundleDirty) {
+        let bundleInstalled = true
+        if (typeof manager.listBundles === 'function') {
+          try {
+            const list = await manager.listBundles({ names: [packageName] })
+            const info = (Array.isArray(list) ? list : []).find(entry => entry.name === packageName)
+            bundleInstalled = info?.installed === true
+          } catch { /* assume the bundle may be installed and try to remove it */ }
+        }
+        if (bundleInstalled) {
+          try {
+            const removal = await manager.removeBundle(packageName)
+            if (!changeApplied(removal) && removal?.application !== 'failed') {
+              problems.push(changeDiagnostic(removal, 'the partially installed bundle could not be removed'))
+            }
+          } catch (rollbackError) {
+            problems.push(`the partially installed bundle could not be removed: ${errorMessage(rollbackError)}`)
+          }
+        }
+      }
+      if (fileBackup !== null) {
+        try {
+          await restoreGeneratedPresetV2(root, presetId, fileBackup)
+          fileBackup = null
+        } catch (rollbackError) {
+          problems.push(`the previous files could not be restored: ${errorMessage(rollbackError)}`)
+        }
+      }
+      if (bundleDirty) {
+        try {
+          const restored = await manager.installBundle(join(root, presetId), {
+            expected: { name: packageName, version: '1.0.0' },
+          })
+          if (!changeApplied(restored)) {
+            problems.push(changeDiagnostic(restored, 'the previous bundle could not be reinstalled'))
+          }
+        } catch (rollbackError) {
+          problems.push(`the previous bundle could not be reinstalled: ${errorMessage(rollbackError)}`)
+        }
+      }
+      if (fileBackup !== null) await discardGeneratedPresetBackup(fileBackup).catch(() => {})
+      const suffix = problems.length === 0
+        ? ' The previous bundle was restored.'
+        : ` Rollback incomplete: ${problems.join('; ')}`
+      fail('PRESET_UPDATE_FAILED', `${errorMessage(error)}.${suffix}`)
+    }
+  }
+
+  async handleUpdateAgentPresetV2(payload) {
+    const body = objectPayload(payload)
+    let draft
+    try {
+      draft = normalizePresetDraft(body.draft)
+    } catch (error) {
+      fail('INVALID_PRESET_DRAFT', errorMessage(error))
+    }
+    const revision = text(body.revision, 'revision', { max: 200 })
+    const presetId = draft.presetId
+    return await this.withPresetLock(presetId, async () => {
+      const { root, record } = await this.loadManagedPreset(presetId)
+      if (record.format !== 2) fail('PRESET_NOT_EDITABLE', 'Legacy generated presets are read-only')
+      const pendingItems = this.maintenance.filter(item => item.presetId === presetId)
+      if (pendingItems.some(item => item.kind === 'delete')) {
+        fail('PRESET_DELETE_PENDING', 'This preset is waiting for a restart to finish deletion')
+      }
+      const pending = pendingItems[0]
+      const presets = this.ctx.get('agentPresets')
+      if (presets === undefined) fail('AGENT_PRESETS_UNAVAILABLE', 'The agent preset service is unavailable')
+      const manager = this.ctx.get('pluginManager')
+      if (manager === undefined || typeof manager.installBundle !== 'function' || typeof manager.removeBundle !== 'function') {
+        fail('PLUGIN_MANAGER_UNAVAILABLE', 'The profile plugin manager is unavailable')
+      }
+      let rows
+      try { rows = await presets.list() } catch (error) { fail('AGENT_PRESETS_UNAVAILABLE', `Could not list agent presets: ${errorMessage(error)}`) }
+      if (!rows.some(item => item.id === presetId)) {
+        fail('PRESET_NOT_AVAILABLE', 'This generated preset is not currently available in the preset list')
+      }
+      const currentRevision = this.managedPresetRevision(record, pending)
+      if (currentRevision !== revision) {
+        fail('PRESET_CHANGED', 'This preset changed since it was opened; reload it before saving')
+      }
+      const baseDraft = record.draft === null ? null : record.draft
+      const source = baseDraft?.source ?? (typeof record.metadata.sourcePresetId === 'string'
+        ? { kind: 'preset', presetId: record.metadata.sourcePresetId }
+        : { kind: 'blank' })
+      draft = normalizePresetDraft({ ...draft, source })
+      const now = timestamp()
+      const files = buildPresetBundleV2Files({
+        draft,
+        sourcePresetId: record.metadata.sourcePresetId,
+        createdAt: record.metadata.createdAt ?? now,
+        updatedAt: now,
+      })
+      if (files.packageName !== record.metadata.packageName) {
+        fail('PRESET_PACKAGE_MISMATCH', 'The generated preset package name does not match its metadata')
+      }
+      const liveUsers = this.livePresetUsers().get(presetId) ?? 0
+      if (!this.hasHmr() || liveUsers > 0) {
+        const maintenance = {
+          id: `update:${presetId}`,
+          kind: 'update',
+          presetId,
+          packageName: record.metadata.packageName,
+          createdAt: now,
+          updatedAt: now,
+        }
+        const previousMaintenance = structuredClone(this.maintenance)
+        let replaced = null
+        try {
+          if (!this.presetDefaultsCache.has(presetId)) {
+            const oldDefaults = await this.readGeneratedPresetDefaults(presetId)
+            this.presetDefaultsCache.set(presetId, oldDefaults)
+          }
+          replaced = await replaceGeneratedPresetV2(root, presetId, files)
+          await this.putPresetMaintenance(maintenance, ['update', 'prompt-update'])
+        } catch (error) {
+          if (replaced !== null) {
+            await restoreGeneratedPresetV2(root, presetId, replaced.backup).catch(() => {})
+          }
+          try {
+            await this.updateGlobal(state => ({ ...state, maintenance: previousMaintenance }))
+          } catch { /* the original pending state could not be restored */ }
+          fail('PRESET_UPDATE_FAILED', `Could not stage the updated preset: ${errorMessage(error)}`)
+        }
+        if (replaced !== null) await discardGeneratedPresetBackup(replaced.backup).catch(() => {})
+        return {
+          presetId,
+          name: draft.name,
+          description: draft.description,
+          packageName: record.metadata.packageName,
+          defaultToolCount: draft.allowedTools.length,
+          defaultSkillCount: draft.allowedSkills.length,
+          application: 'restart-required',
+          restartReason: !this.hasHmr() ? 'no-hmr' : 'preset-in-use',
+        }
+      }
+      return await this.updateManagedPresetHmr({
+        root, record, presets, manager, draft, files,
+      })
+    })
+  }
+
+  async handleDeleteAgentPresetV2(payload) {
+    const body = objectPayload(payload)
+    const presetId = text(body.presetId, 'presetId', { max: 200 })
+    return await this.withPresetLock(presetId, async () => {
+      const { root, record } = await this.loadManagedPreset(presetId)
+      const manager = this.ctx.get('pluginManager')
+      if (manager === undefined || typeof manager.removeBundle !== 'function') {
+        fail('PLUGIN_MANAGER_UNAVAILABLE', 'The profile plugin manager is unavailable')
+      }
+      const presets = this.ctx.get('agentPresets')
+      if (presets === undefined) fail('AGENT_PRESETS_UNAVAILABLE', 'The agent preset service is unavailable')
+      if (this.maintenance.some(item => item.presetId === presetId && item.kind === 'delete')) {
+        fail('PRESET_DELETE_PENDING', 'This preset is already waiting for a restart to finish deletion')
+      }
+      const defaultId = await this.managedDefaultPresetId(presets)
+      if (defaultId === presetId) {
+        fail('PRESET_IS_DEFAULT', 'This preset is the current default; choose another default preset before deleting it')
+      }
+      const packageName = record.metadata.packageName
+      const bundleMap = await this.managedBundleMap([packageName])
+      const bundle = bundleMap.get(packageName)
+      const hmr = this.hasHmr()
+      if (!hmr) {
+        const canInspectBundle = typeof manager.listBundles === 'function'
+        const knownAbsent = canInspectBundle && bundle === undefined
+        if (knownAbsent || (bundle?.installed === false && bundle?.enabled === false)) {
+          await this.removeBoundPromptScenarios(presetId)
+          await removeGeneratedPreset(root, presetId)
+          await this.clearPresetMaintenance(presetId)
+          this.presetDefaultsCache.delete(presetId)
+          return { presetId, packageName, application: 'applied' }
+        }
+        const previousMaintenance = structuredClone(this.maintenance)
+        const now = timestamp()
+        const pending = {
+          id: `delete:${presetId}`,
+          kind: 'delete',
+          presetId,
+          packageName,
+          createdAt: now,
+          updatedAt: now,
+        }
+        await this.putPresetMaintenance(pending, ['delete', 'update', 'prompt-update'])
+        try {
+          if (typeof manager.setBundleEnabled !== 'function') {
+            throw new Error('The profile plugin manager cannot deselect bundles')
+          }
+          const disabled = await manager.setBundleEnabled(packageName, false)
+          if (disabled?.application === 'failed') {
+            throw new Error(changeDiagnostic(disabled, 'The bundle could not be deselected'))
+          }
+        } catch (error) {
+          await this.updateGlobal(state => ({ ...state, maintenance: previousMaintenance })).catch(() => {})
+          fail('PRESET_DELETE_FAILED', `Could not mark the preset bundle for removal: ${errorMessage(error)}`)
+        }
+        return {
+          presetId,
+          packageName,
+          application: 'restart-required',
+          restartReason: 'no-hmr',
+        }
+      }
+      if (typeof manager.listBundles !== 'function'
+        || (bundle !== undefined && (bundle.installed === true || bundle.enabled === true))) {
+        const removal = await manager.removeBundle(packageName)
+        if (!changeApplied(removal)) {
+          if (removal?.application === 'restart-required') {
+            const now = timestamp()
+            await this.putPresetMaintenance({
+              id: `delete:${presetId}`,
+              kind: 'delete',
+              presetId,
+              packageName,
+              createdAt: now,
+              updatedAt: now,
+            }, ['delete', 'update', 'prompt-update'])
+            return {
+              presetId,
+              packageName,
+              application: 'restart-required',
+              restartReason: removal.restartReason ?? 'no-hmr',
+            }
+          }
+          fail('PRESET_DELETE_FAILED', changeDiagnostic(removal, 'The generated preset bundle could not be removed'))
+        }
+      }
+      const warnings = []
+      let cleanupFailed = false
+      try {
+        await this.removeBoundPromptScenarios(presetId)
+      } catch (error) {
+        cleanupFailed = true
+        warnings.push(`The linked prompt scenario could not be removed: ${errorMessage(error)}`)
+      }
+      try {
+        await removeGeneratedPreset(root, presetId)
+      } catch (error) {
+        cleanupFailed = true
+        warnings.push(`Generated preset files could not be removed: ${errorMessage(error)}`)
+      }
+      if (cleanupFailed) {
+        const now = timestamp()
+        await this.putPresetMaintenance({
+          id: `delete:${presetId}`,
+          kind: 'delete',
+          presetId,
+          packageName,
+          createdAt: now,
+          updatedAt: now,
+        }, ['delete', 'update', 'prompt-update']).catch(() => {})
+      } else {
+        this.presetDefaultsCache.delete(presetId)
+        await this.clearPresetMaintenance(presetId).catch(error => {
+          warnings.push(`Pending maintenance could not be cleared: ${errorMessage(error)}`)
+        })
+      }
+      return {
+        presetId,
+        packageName,
+        application: 'applied',
+        ...(warnings.length === 0 ? {} : { warnings }),
+      }
+    })
+  }
+
+  async runPresetMaintenance() {
+    if (this.disposed) return
+    if (this.maintenance.length === 0) return
+    if (this.maintenanceRunning) return
+    this.maintenanceRunning = true
+    const root = this.presetStoreRoot()
+    const manager = this.ctx.get('pluginManager')
+    try {
+      for (const item of [...this.maintenance]) {
+        try {
+          if (item.kind === 'delete') {
+            if (manager === undefined || typeof manager.removeBundle !== 'function') {
+              this.warn(`pending deletion for "${item.presetId}" waits for the profile plugin manager`)
+              continue
+            }
+            let bundle
+            let canInspectBundle = false
+            if (typeof manager.listBundles === 'function') {
+              canInspectBundle = true
+              const list = await manager.listBundles({ names: [item.packageName] })
+              bundle = (Array.isArray(list) ? list : []).find(entry => entry.name === item.packageName)
+            }
+            const installed = canInspectBundle ? bundle?.installed === true : true
+            const enabled = canInspectBundle ? bundle?.enabled === true : true
+            if (installed || enabled) {
+              if (enabled && !this.hasHmr()) {
+                if (typeof manager.setBundleEnabled === 'function') {
+                  await manager.setBundleEnabled(item.packageName, false)
+                }
+                continue
+              }
+              const removal = await manager.removeBundle(item.packageName)
+              if (removal?.application === 'restart-required') continue
+              if (!changeApplied(removal)) {
+                throw new Error(changeDiagnostic(removal, 'the pending bundle could not be removed'))
+              }
+            }
+            await this.removeBoundPromptScenarios(item.presetId)
+            if (typeof root === 'string' && root.length > 0) {
+              await removeGeneratedPreset(root, item.presetId)
+            }
+            this.presetDefaultsCache.delete(item.presetId)
+            await this.removePresetMaintenance(item.id)
+          } else if (item.kind === 'prompt-update') {
+            await this.replaceBoundPromptScenario({
+              presetId: item.presetId,
+              scenarioId: item.promptScenarioId,
+              scenarioName: item.scenarioName,
+              prompt: item.prompt,
+              now: timestamp(),
+            })
+            await this.removePresetMaintenance(item.id)
+          } else if (item.kind === 'update') {
+            this.presetDefaultsCache.delete(item.presetId)
+            await this.removePresetMaintenance(item.id)
+          }
+        } catch (error) {
+          this.warn(`pending preset maintenance for "${item.presetId}" failed: ${errorMessage(error)}`)
+          await this.markPresetMaintenanceError(item.id, errorMessage(error)).catch(() => {})
+        }
+      }
+    } finally {
+      this.maintenanceRunning = false
+    }
+  }
+
+  async handleCreateAgentPresetV2(payload) {
+    const body = objectPayload(payload)
+    let draft
+    try {
+      draft = normalizePresetDraft(body.draft)
+    } catch (error) {
+      fail('INVALID_PRESET_DRAFT', errorMessage(error))
+    }
+    const presets = this.ctx.get('agentPresets')
+    if (presets === undefined) fail('AGENT_PRESETS_UNAVAILABLE', 'The agent preset service is unavailable')
+    const manager = this.ctx.get('pluginManager')
+    if (manager === undefined || typeof manager.installBundle !== 'function' || typeof manager.removeBundle !== 'function') {
+      fail('PLUGIN_MANAGER_UNAVAILABLE', 'The profile plugin manager is unavailable')
+    }
+    const root = this.presetStoreRoot()
+    if (typeof root !== 'string' || root.length === 0) {
+      fail('PRESET_STORE_UNAVAILABLE', 'The current profile storage directory is unavailable')
+    }
+    let existing
+    try {
+      existing = await presets.list()
+    } catch (error) {
+      fail('AGENT_PRESETS_UNAVAILABLE', `Could not list agent presets: ${errorMessage(error)}`)
+    }
+    if (existing.some(item => item.id === draft.presetId)) {
+      fail('PRESET_ID_TAKEN', `An agent preset with id "${draft.presetId}" already exists`)
+    }
+    const files = buildPresetBundleV2Files({
+      draft,
+      sourcePresetId: draft.source.kind === 'preset' ? draft.source.presetId : undefined,
+    })
+    try {
+      await writeGeneratedPresetV2(root, draft.presetId, files)
+    } catch (error) {
+      if (error?.code === 'PRESET_BUNDLE_EXISTS') {
+        fail('PRESET_ID_TAKEN', `An agent preset with id "${draft.presetId}" already exists`)
+      }
+      fail('PRESET_WRITE_FAILED', `Could not write the generated preset bundle: ${errorMessage(error)}`)
+    }
+    let result
+    try {
+      this.presetDefaultsCache.delete(draft.presetId)
+      result = await manager.installBundle(join(root, draft.presetId), {
+        expected: { name: files.packageName, version: '1.0.0' },
+      })
+    } catch (error) {
+      const problems = await this.rollbackV2Creation({
+        root, presetId: draft.presetId, files, manager,
+        installedChanged: false, written: true,
+      })
+      const suffix = problems.length === 0 ? ' Generated files were removed.' : ` Rollback incomplete: ${problems.join('; ')}`
+      fail('PRESET_INSTALL_FAILED', `Could not install the generated preset bundle: ${errorMessage(error)}.${suffix}`)
+    }
+    const installedChanged = result?.bundle === files.packageName || result?.changed === true
+    if (result?.application === 'restart-required') {
+      return {
+        presetId: draft.presetId,
+        name: draft.name,
+        description: draft.description,
+        packageName: files.packageName,
+        defaultToolCount: draft.allowedTools.length,
+        defaultSkillCount: draft.allowedSkills.length,
+        source: draft.source,
+        application: result.application,
+        ...(result.restartReason === undefined ? {} : { restartReason: result.restartReason }),
+        ...(Array.isArray(result.warnings) && result.warnings.length > 0 ? { warnings: result.warnings } : {}),
+      }
+    }
+    if (result?.application !== 'applied') {
+      const failureDetail = result?.error === undefined
+        ? 'The generated preset bundle did not apply'
+        : ([result.error.code, result.error.diagnostic].filter(Boolean).join(': ') || 'The generated preset bundle did not apply')
+      const problems = await this.rollbackV2Creation({
+        root, presetId: draft.presetId, files, manager,
+        installedChanged, written: true,
+      })
+      const suffix = problems.length === 0 ? ' Generated files were removed.' : ` Rollback incomplete: ${problems.join('; ')}`
+      fail('PRESET_INSTALL_FAILED', `${failureDetail}.${suffix}`)
+    }
+    let verified
+    try {
+      verified = await presets.resolve(draft.presetId)
+    } catch (error) {
+      const problems = await this.rollbackV2Creation({
+        root, presetId: draft.presetId, files, manager,
+        installedChanged, written: true,
+      })
+      const suffix = problems.length === 0 ? ' Generated files were removed.' : ` Rollback incomplete: ${problems.join('; ')}`
+      fail('PRESET_ACTIVATION_FAILED', `The installed preset could not be resolved: ${errorMessage(error)}.${suffix}`)
+    }
+    if (typeof verified?.broken === 'string' && verified.broken.length > 0) {
+      const problems = await this.rollbackV2Creation({
+        root, presetId: draft.presetId, files, manager,
+        installedChanged, written: true,
+      })
+      const suffix = problems.length === 0 ? ' Generated files were removed.' : ` Rollback incomplete: ${problems.join('; ')}`
+      fail('PRESET_ACTIVATION_FAILED', `The generated agent preset failed activation: ${verified.broken}.${suffix}`)
+    }
+    return {
+      presetId: draft.presetId,
+      name: draft.name,
+      description: draft.description,
+      packageName: files.packageName,
+      defaultToolCount: draft.allowedTools.length,
+      defaultSkillCount: draft.allowedSkills.length,
+      source: draft.source,
+      application: result.application,
+      ...(result.restartReason === undefined ? {} : { restartReason: result.restartReason }),
+      ...(Array.isArray(result.warnings) && result.warnings.length > 0 ? { warnings: result.warnings } : {}),
+    }
+  }
+
+  async saveFragmentPreset(payload) {
+    const body = objectPayload(payload)
+    const kind = body.kind
+    if (kind !== 'tool' && kind !== 'skill') fail('BAD_REQUEST', 'kind must be "tool" or "skill"')
+    const name = text(body.name, 'name', { max: 80 }).trim()
+    if (name.length === 0) fail('BAD_REQUEST', 'name must not be empty')
+    let members
+    try {
+      members = normalizeAllowedList(body.members ?? [], 'members')
+    } catch (error) {
+      fail('BAD_REQUEST', errorMessage(error))
+    }
+    const bucket = kind === 'tool' ? 'toolPresets' : 'skillPresets'
+    const now = timestamp()
+    let saved
+    await this.updateGlobal(state => {
+      const list = state.assets[bucket]
+      if (list.some(item => item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+        fail('ASSET_NAME_TAKEN', `A ${kind} preset named "${name}" already exists`)
+      }
+      let id
+      do {
+        id = `${kind}-preset-${randomUUID().slice(0, 8)}`
+      } while (state.assets.toolPresets.some(item => item.id === id) || state.assets.skillPresets.some(item => item.id === id))
+      saved = { id, name, members, createdAt: now, updatedAt: now }
+      return { ...state, assets: { ...state.assets, [bucket]: [...list, saved] } }
+    })
+    return { asset: structuredClone(saved) }
+  }
+
+  async deleteFragmentPreset(payload) {
+    const body = objectPayload(payload)
+    const kind = body.kind
+    if (kind !== 'tool' && kind !== 'skill') fail('BAD_REQUEST', 'kind must be "tool" or "skill"')
+    const id = text(body.id, 'id', { max: 200 })
+    const bucket = kind === 'tool' ? 'toolPresets' : 'skillPresets'
+    await this.updateGlobal(state => {
+      const list = state.assets[bucket]
+      if (!list.some(item => item.id === id)) fail('ASSET_NOT_FOUND', 'Preset fragment not found')
+      return { ...state, assets: { ...state.assets, [bucket]: list.filter(item => item.id !== id) } }
+    })
+    return { deleted: id }
+  }
+
+  async savePromptPreset(payload) {
+    const body = objectPayload(payload)
+    const name = text(body.name, 'name', { max: 80 }).trim()
+    if (name.length === 0) fail('BAD_REQUEST', 'name must not be empty')
+    let prompt
+    try {
+      prompt = normalizePromptConfig(body.prompt === undefined ? {} : body.prompt, 'prompt')
+    } catch (error) {
+      fail('BAD_REQUEST', errorMessage(error))
+    }
+    let id
+    do {
+      id = `scenario-${randomUUID().slice(0, 8)}`
+    } while (this.scenarios.some(item => item.id === id))
+    const now = timestamp()
+    await this.updateGlobal(state => {
+      if (state.scenarios.some(item => item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+        fail('SCENARIO_NAME_TAKEN', `A scenario named "${name}" already exists`)
+      }
+      const scenario = {
+        id,
+        name,
+        kind: 'prompt',
+        config: { disabledTools: [], disabledSkills: [], prompt: structuredClone(prompt) },
+        createdAt: now,
+        updatedAt: now,
+      }
+      return { ...state, scenarios: [...state.scenarios, scenario] }
+    })
+    return { scenario: { id, name, kind: 'prompt', prompt: structuredClone(prompt) } }
   }
 
   groupById(id) {
@@ -1606,6 +3550,21 @@ class ContextDeckHost {
       case 'updateScenario': return await this.handleUpdateScenario(payload)
       case 'renameScenario': return await this.handleRenameScenario(payload)
       case 'deleteScenario': return await this.handleDeleteScenario(payload)
+      case 'agentPresetPreview': return await this.previewAgentPreset(payload)
+      case 'createAgentPreset': return await this.handleCreateAgentPreset(payload)
+      case 'agentPresetWorkspace': return await this.agentPresetWorkspace(payload)
+      case 'agentPresetSource': return await this.agentPresetSource(payload)
+      case 'agentPresetComposeYaml': return await this.agentPresetCompositionYaml(payload)
+      case 'agentPresetParseYaml': return await this.agentPresetCompositionFromYaml(payload)
+      case 'createAgentPresetV2': return await this.handleCreateAgentPresetV2(payload)
+      case 'agentPresetManagement': return await this.agentPresetManagement(payload)
+      case 'agentPresetDeletePreflight': return await this.agentPresetDeletePreflight(payload)
+      case 'agentPresetEditSource': return await this.agentPresetEditSource(payload)
+      case 'updateAgentPresetV2': return await this.handleUpdateAgentPresetV2(payload)
+      case 'deleteAgentPresetV2': return await this.handleDeleteAgentPresetV2(payload)
+      case 'saveFragmentPreset': return await this.saveFragmentPreset(payload)
+      case 'deleteFragmentPreset': return await this.deleteFragmentPreset(payload)
+      case 'savePromptPreset': return await this.savePromptPreset(payload)
       case 'overrideSection': return await this.mutateSession(payload, async (controller, body) => {
         const sectionName = text(body.name, 'name', { max: 300 })
         if (isCustomSectionName(sectionName)) fail('BAD_REQUEST', 'Custom sections use their own operation')
@@ -1811,10 +3770,15 @@ class ContextDeckHost {
   async handleSaveScenario(payload) {
     return await this.mutateSession(payload, async (controller, body) => {
       const name = text(body.name, 'name', { max: 80 }).trim()
-      const config = cloneConfig(desiredConfig(controller.record))
+      const kind = body.kind === undefined ? 'full' : body.kind
+      if (kind !== 'full' && kind !== 'prompt') fail('BAD_REQUEST', 'kind must be "full" or "prompt"')
+      const desired = cloneConfig(desiredConfig(controller.record))
+      const config = kind === 'prompt'
+        ? { disabledTools: [], disabledSkills: [], prompt: desired.prompt }
+        : desired
       const id = `scenario-${randomUUID().slice(0, 8)}`
       const now = timestamp()
-      const scenario = { id, name, config, createdAt: now, updatedAt: now }
+      const scenario = { id, name, kind, config, createdAt: now, updatedAt: now }
       await this.updateGlobal(state => {
         if (state.scenarios.some(item => item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
           fail('SCENARIO_NAME_TAKEN', `A scenario named "${name}" already exists`)
@@ -1828,7 +3792,16 @@ class ContextDeckHost {
   async handleApplyScenario(payload) {
     return await this.mutateSession(payload, async (controller, body) => {
       const id = text(body.scenarioId, 'scenarioId', { max: 200 })
-      const config = cloneConfig(this.scenarioById(id).config)
+      const scenario = this.scenarioById(id)
+      const kind = scenario.kind ?? 'full'
+      const config = cloneConfig(scenario.config)
+      if (kind === 'prompt') {
+        await this.editDesired(controller, (record, target) => {
+          target.prompt = config.prompt
+          delete record.presetBaseline
+        })
+        return { scenarioId: id }
+      }
       const cache = {}
       if (config.disabledSkills.length > 0) {
         const snapshot = await controller.skillSnapshot().catch(() => null)
@@ -1843,6 +3816,7 @@ class ContextDeckHost {
         target.disabledTools = config.disabledTools
         target.disabledSkills = config.disabledSkills
         target.prompt = config.prompt
+        delete record.presetBaseline
         for (const [skillName, meta] of Object.entries(cache)) record.skillCache[skillName] = meta
       })
       return { scenarioId: id }
@@ -1852,7 +3826,11 @@ class ContextDeckHost {
   async handleUpdateScenario(payload) {
     return await this.mutateSession(payload, async (controller, body) => {
       const id = text(body.scenarioId, 'scenarioId', { max: 200 })
-      const config = cloneConfig(desiredConfig(controller.record))
+      const scenario = this.scenarioById(id)
+      const desired = cloneConfig(desiredConfig(controller.record))
+      const config = (scenario.kind ?? 'full') === 'prompt'
+        ? { disabledTools: [], disabledSkills: [], prompt: desired.prompt }
+        : desired
       const now = timestamp()
       await this.updateGlobal(state => {
         const index = state.scenarios.findIndex(item => item.id === id)
@@ -1886,6 +3864,10 @@ class ContextDeckHost {
   async handleDeleteScenario(payload) {
     const body = objectPayload(payload)
     const id = text(body.scenarioId, 'scenarioId', { max: 200 })
+    const scenario = this.scenarioById(id)
+    if (scenario.boundPresetId !== undefined) {
+      fail('SCENARIO_BOUND', 'This prompt scenario is bound to an Agent Preset and cannot be deleted independently')
+    }
     await this.updateGlobal(state => {
       if (!state.scenarios.some(item => item.id === id)) fail('SCENARIO_NOT_FOUND', 'Scenario not found')
       return { ...state, scenarios: state.scenarios.filter(item => item.id !== id) }

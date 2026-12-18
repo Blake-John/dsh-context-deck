@@ -10,7 +10,7 @@ function loadClient(reactOverride = null) {
   assert.ok(source.includes(marker), 'client factory return marker is present')
   const patched = source.replace(
     marker,
-    "    window.__CD_TEST_INTERNALS__ = { GroupManager, GroupEditor, ScenariosPane, zh, en }\n" + marker,
+    "    window.__CD_TEST_INTERNALS__ = { GroupManager, GroupEditor, ScenariosPane, AgentPresetCreator, AgentPane, zh, en }\n" + marker,
   )
   let definition
   const react = reactOverride ?? {
@@ -536,4 +536,1620 @@ test('scenario update and delete actions use their own confirmations and request
     method: 'deleteScenario', payload: { sessionId: 's1', scenarioId: 'scene-alpha' },
   })
   assert.equal(mounted.runKeys.at(-1), 'scenario-delete:scene-alpha')
+})
+
+function mountAgentPresetCreator(options = {}) {
+  const calls = []
+  const runKeys = []
+  const hooks = []
+  let cursor = 0
+  let tree
+  const react = {
+    Fragment: Symbol('Fragment'),
+    createElement(type, props, ...children) {
+      return { type, props: props || {}, children }
+    },
+    useState(initial) {
+      const index = cursor++
+      if (!(index in hooks)) hooks[index] = { kind: 'state', value: typeof initial === 'function' ? initial() : initial }
+      const set = (next) => {
+        const value = typeof next === 'function' ? next(hooks[index].value) : next
+        if (Object.is(value, hooks[index].value)) return
+        hooks[index].value = value
+        render()
+      }
+      return [hooks[index].value, set]
+    },
+    useEffect() {},
+    useRef(initial) {
+      const index = cursor++
+      if (!(index in hooks)) hooks[index] = { kind: 'ref', current: initial }
+      return hooks[index]
+    },
+    useCallback(fn) { return fn },
+  }
+  const { AgentPresetCreator, zh } = loadClient(react)
+  const call = options.call ?? (async (method, payload) => {
+    calls.push({ method, payload })
+    return {}
+  })
+  const run = options.run ?? (async (key, task) => {
+    runKeys.push(key)
+    try {
+      return { ok: true, value: await task() }
+    } catch (error) {
+      return { ok: false, error: error?.message ?? String(error) }
+    }
+  })
+  const props = {
+    t: translator(zh),
+    sessionId: 's1',
+    call: async (method, payload) => {
+      if (options.recordCalls !== false) calls.push({ method, payload })
+      return await call(method, payload)
+    },
+    run,
+    disabled: false,
+    ...options.props,
+  }
+  function render() {
+    cursor = 0
+    tree = AgentPresetCreator(props)
+  }
+  render()
+  return { tree: () => tree, calls, runKeys }
+}
+
+function nodeById(tree, id) {
+  const nodes = []
+  collectNodes(tree, nodes)
+  return nodes.find(node => node.props && node.props.id === id)
+}
+
+test('agent preset creator previews current controls and submits a fixed snapshot', async () => {
+  const preview = {
+    available: true,
+    sourcePreset: { id: 'standard', name: 'Standard' },
+    hasPending: true,
+    counts: {
+      disabledTools: 1, disabledSkills: 1, promptOverrides: 1,
+      promptDisabled: 1, customSections: 1, customOrder: false,
+    },
+    suggestedId: 'deck-12345678',
+    existingIds: ['standard'],
+  }
+  const created = {
+    presetId: 'review-deck',
+    name: '代码审查',
+    description: '审查改动',
+    packageName: 'dsh-context-deck-preset-review-deck',
+    application: 'applied',
+  }
+  const mounted = mountAgentPresetCreator({
+    call: async (method) => method === 'agentPresetPreview' ? preview : created,
+  })
+  let tree = mounted.tree()
+  assert.match(textOf(tree), /Agent Preset/)
+  const openButton = findButton(tree, '创建 Agent Preset…')
+  assert.ok(openButton)
+  assert.equal(openButton.props.disabled, false)
+  await openButton.props.onClick()
+  tree = mounted.tree()
+  assert.deepEqual(plain(mounted.calls[0]), { method: 'agentPresetPreview', payload: { sessionId: 's1' } })
+  assert.match(textOf(tree), /创建 Agent Preset/)
+  assert.match(textOf(tree), /来源预设：Standard（standard）/)
+  assert.match(textOf(tree), /关闭 1 个工具/)
+  assert.match(textOf(tree), /关闭 1 个技能（不固化）/)
+  assert.match(textOf(tree), /系统提示：改写 1 处 · 禁用 1 个区段 · 自定义 1 个区段/)
+  assert.match(textOf(tree), /当前有尚未生效的修改/)
+  assert.match(textOf(tree), /会原样复制来源预设的完整插件声明/)
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-id').props.value, 'deck-12345678')
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-skills').props.checked, false)
+
+  await findButton(tree, '生成并安装').props.onClick()
+  tree = mounted.tree()
+  assert.match(textOf(tree), /请填写 Agent Preset 名称/)
+  assert.equal(mounted.calls.length, 1)
+
+  nodeById(tree, 'cdeck-agentpreset-name').props.onChange({ target: { value: '  代码审查  ' } })
+  tree = mounted.tree()
+  nodeById(tree, 'cdeck-agentpreset-id').props.onChange({ target: { value: 'standard' } })
+  tree = mounted.tree()
+  await findButton(tree, '生成并安装').props.onClick()
+  tree = mounted.tree()
+  assert.match(textOf(tree), /已有使用该 ID 的 Agent Preset/)
+  assert.equal(mounted.calls.length, 1)
+
+  nodeById(tree, 'cdeck-agentpreset-id').props.onChange({ target: { value: 'review-deck' } })
+  tree = mounted.tree()
+  nodeById(tree, 'cdeck-agentpreset-description').props.onChange({ target: { value: ' 审查改动 ' } })
+  tree = mounted.tree()
+  nodeById(tree, 'cdeck-agentpreset-skills').props.onChange({ target: { checked: true } })
+  tree = mounted.tree()
+  assert.match(textOf(tree), /关闭 1 个技能/)
+  assert.doesNotMatch(textOf(tree), /（不固化）/)
+  await findButton(tree, '生成并安装').props.onClick()
+  tree = mounted.tree()
+  assert.deepEqual(mounted.runKeys, ['agent-preset:create'])
+  assert.deepEqual(plain(mounted.calls[1]), {
+    method: 'createAgentPreset',
+    payload: {
+      sessionId: 's1', name: '代码审查', description: '审查改动',
+      presetId: 'review-deck', includeSkills: true,
+    },
+  })
+  assert.match(textOf(tree), /Agent Preset 已创建/)
+  assert.match(textOf(tree), /已安装「代码审查」（review-deck）/)
+  assert.match(textOf(tree), /请刷新页面/)
+  assert.ok(findButton(tree, '完成'))
+})
+
+test('agent preset creator explains unavailable prerequisites without showing the form', async () => {
+  const mounted = mountAgentPresetCreator({
+    call: async () => ({ available: false, reason: 'no-agent-preset', message: 'not composed under a preset' }),
+  })
+  await findButton(mounted.tree(), '创建 Agent Preset…').props.onClick()
+  let tree = mounted.tree()
+  assert.match(textOf(tree), /暂时无法创建 Agent Preset/)
+  assert.match(textOf(tree), /当前会话没有绑定 Agent Preset/)
+  assert.equal(findButton(tree, '生成并安装'), undefined)
+  await findButton(tree, '关闭').props.onClick()
+  tree = mounted.tree()
+  assert.ok(findButton(tree, '创建 Agent Preset…'))
+})
+
+test('agent preset creator reports a restart-required installation instead of claiming immediate availability', async () => {
+  const preview = {
+    available: true,
+    sourcePreset: { id: 'standard', name: 'Standard' },
+    counts: {
+      disabledTools: 0, disabledSkills: 0, promptOverrides: 0,
+      promptDisabled: 0, customSections: 0, customOrder: false,
+    },
+    suggestedId: 'deck-restart',
+    existingIds: ['standard'],
+  }
+  const mounted = mountAgentPresetCreator({
+    call: async (method) => method === 'agentPresetPreview'
+      ? preview
+      : { presetId: 'deck-restart', name: 'Restart Review', application: 'restart-required', restartReason: 'no-hmr' },
+  })
+  await findButton(mounted.tree(), '创建 Agent Preset…').props.onClick()
+  let tree = mounted.tree()
+  nodeById(tree, 'cdeck-agentpreset-name').props.onChange({ target: { value: 'Restart Review' } })
+  tree = mounted.tree()
+  await findButton(tree, '生成并安装').props.onClick()
+  tree = mounted.tree()
+  assert.match(textOf(tree), /需要重启 DSH/)
+  assert.doesNotMatch(textOf(tree), /请在新会话的模式选择器中选择它/)
+})
+
+function nodesWithProp(tree, attr, value) {
+  const nodes = []
+  collectNodes(tree, nodes)
+  return nodes.filter(node => node.props && node.props[attr] === value)
+}
+
+function findFieldControl(tree, featureId, fieldKey, extra = {}) {
+  const nodes = []
+  collectNodes(tree, nodes)
+  return nodes.find(node => node.props
+    && node.props['data-feature'] === featureId
+    && node.props['data-field'] === fieldKey
+    && (node.type === 'input' || node.type === 'select' || node.type === 'textarea')
+    && Object.entries(extra).every(([key, value]) => node.props[key] === value))
+}
+
+function findToolCheckbox(tree, name) {
+  return nodesWithProp(tree, 'data-tool', name).find(node => node.type === 'input')
+}
+
+function findSkillCheckbox(tree, name) {
+  return nodesWithProp(tree, 'data-skill', name).find(node => node.type === 'input')
+}
+
+function mountAgentPane(options = {}) {
+  const calls = []
+  const cells = []
+  let cursor = 0
+  let tree = null
+  let currentProps
+  const pendingEffects = []
+  let rendering = false
+  let scheduled = false
+
+  const react = {
+    Fragment: Symbol('Fragment'),
+    createElement(type, props, ...children) {
+      return { type, props: props || {}, children }
+    },
+    useState(initial) {
+      const index = cursor++
+      if (cells[index] === undefined) {
+        cells[index] = { kind: 'state', value: typeof initial === 'function' ? initial() : initial }
+      }
+      const cell = cells[index]
+      const set = (next) => {
+        const value = typeof next === 'function' ? next(cell.value) : next
+        if (Object.is(value, cell.value)) return
+        cell.value = value
+        if (rendering) {
+          scheduled = true
+          return
+        }
+        render()
+      }
+      return [cell.value, set]
+    },
+    useEffect(effect, deps) {
+      const index = cursor++
+      let cell = cells[index]
+      if (cell === undefined) {
+        cell = cells[index] = { kind: 'effect', deps, cleanup: undefined }
+        pendingEffects.push({ index, effect })
+        return
+      }
+      const previous = cell.deps
+      const changed = deps === undefined || previous === undefined || deps.length !== previous.length
+        || deps.some((dep, i) => !Object.is(dep, previous[i]))
+      cell.deps = deps
+      if (changed) pendingEffects.push({ index, effect })
+    },
+    useRef(initial) {
+      const index = cursor++
+      if (cells[index] === undefined) cells[index] = { kind: 'ref', current: initial }
+      return cells[index]
+    },
+    useCallback(fn) { return fn },
+  }
+  const { AgentPane, zh } = loadClient(react)
+  const call = async (method, payload) => {
+    calls.push({ method, payload: payload === undefined ? payload : JSON.parse(JSON.stringify(payload)) })
+    if (options.call) return await options.call(method, payload)
+    return {}
+  }
+  currentProps = { t: translator(zh), sessionId: 's1', call, ...options.props }
+
+  function render() {
+    if (rendering) {
+      scheduled = true
+      return
+    }
+    rendering = true
+    cursor = 0
+    try {
+      tree = AgentPane(currentProps)
+    } finally {
+      rendering = false
+      cursor = 0
+    }
+    if (scheduled) {
+      scheduled = false
+      render()
+    }
+  }
+  render()
+
+  async function settle(rounds = 30) {
+    for (let i = 0; i < rounds; i += 1) {
+      while (pendingEffects.length > 0) {
+        const entry = pendingEffects.shift()
+        const cell = cells[entry.index]
+        if (cell && typeof cell.cleanup === 'function') {
+          try { cell.cleanup() } catch { /* ignore cleanup failures */ }
+        }
+        let cleanup
+        try { cleanup = entry.effect() } catch { cleanup = undefined }
+        if (cell) cell.cleanup = cleanup
+      }
+      if (scheduled) {
+        scheduled = false
+        render()
+      }
+      await Promise.resolve()
+    }
+  }
+
+  return {
+    tree: () => tree,
+    settle,
+    calls,
+    setProps(next) {
+      currentProps = { ...currentProps, ...next }
+      render()
+    },
+  }
+}
+
+function makePresetWorkspace(overrides = {}) {
+  return {
+    available: true,
+    canInstall: true,
+    sessionAvailable: true,
+    currentPresetId: 'standard',
+    suggestedPresetId: 'deck-new',
+    presets: [
+      { id: 'standard', name: 'Standard' },
+      { id: 'worker', name: 'Worker' },
+      { id: 'reviewer', name: 'Reviewer' },
+      { id: 'broken-one', name: 'Broken', broken: 'activation failed' },
+    ],
+    catalog: {
+      version: 1,
+      categories: [
+        { id: 'tools', titleKey: 'agentCategoryTools' },
+        { id: 'delegation', titleKey: 'agentCategoryDelegation' },
+      ],
+      groups: {
+        delegation: { id: 'delegation', name: 'cordis:group', group: true, isolate: { workflowEngine: true } },
+      },
+      features: [
+        {
+          id: 'tool-bash', category: 'tools', match: { name: '@deepseek-ai/dsh-tool-bash' },
+          template: { id: 'tool-bash', name: '@deepseek-ai/dsh-tool-bash' },
+          titleKey: 'agentFeatureBashTitle', descriptionKey: 'agentFeatureBashDesc', tools: ['bash'],
+          fields: [{ key: 'enableRunInBackground', type: 'boolean' }],
+        },
+        {
+          id: 'tool-fs', category: 'tools', match: { name: '@deepseek-ai/dsh-tool-fs' },
+          template: { id: 'tool-fs', name: '@deepseek-ai/dsh-tool-fs' },
+          titleKey: 'agentFeatureFsTitle', descriptionKey: 'agentFeatureFsDesc',
+          tools: ['read', 'write', 'edit', 'apply_patch', 'read_image'],
+          fields: [
+            { key: 'read', type: 'boolean' }, { key: 'readImage', type: 'boolean' },
+            { key: 'write', type: 'boolean' }, { key: 'edit', type: 'boolean' },
+            { key: 'applyPatch', type: 'boolean' },
+          ],
+        },
+        {
+          id: 'tool-subagent', category: 'delegation', group: 'delegation', multiple: true,
+          match: { name: '@deepseek-ai/dsh-tool-subagent', excludeIds: ['tool-subagent-fork'] },
+          template: {
+            id: 'tool-subagent', name: '@deepseek-ai/dsh-tool-subagent',
+            config: { provider: 'spawn', toolName: 'subagent', modelSelection: true, modelDiscovery: true },
+          },
+          titleKey: 'agentFeatureSubagentTitle', descriptionKey: 'agentFeatureSubagentDesc', tools: ['subagent'],
+          fields: [
+            { key: 'provider', type: 'text' }, { key: 'toolName', type: 'text' },
+            { key: 'agentPreset', type: 'preset' }, { key: 'allowedAgentPresets', type: 'preset-list' },
+            { key: 'modelSelection', type: 'boolean' }, { key: 'modelDiscovery', type: 'boolean' },
+            { key: 'maxDepth', type: 'text' },
+          ],
+        },
+        {
+          id: 'tool-subagent-fork', category: 'delegation', group: 'delegation', multiple: true,
+          match: { name: '@deepseek-ai/dsh-tool-subagent', ids: ['tool-subagent-fork'] },
+          template: {
+            id: 'tool-subagent-fork', name: '@deepseek-ai/dsh-tool-subagent',
+            config: { provider: 'fork', toolName: 'subagent_fork' },
+          },
+          titleKey: 'agentFeatureSubagentForkTitle', descriptionKey: 'agentFeatureSubagentForkDesc',
+          tools: ['subagent_fork'],
+          fields: [
+            { key: 'provider', type: 'text' }, { key: 'toolName', type: 'text' },
+            { key: 'modelSelection', type: 'boolean' }, { key: 'modelDiscovery', type: 'boolean' },
+            { key: 'maxDepth', type: 'text' },
+          ],
+        },
+      ],
+    },
+    tools: ['bash', 'read', 'write', 'subagent', 'run_code', 'custom-tool'],
+    skills: ['filesystem', 'review'],
+    assets: {
+      toolPresets: [{ id: 'tool-preset-1', name: 'Baseline tools', members: ['read', 'bash'] }],
+      skillPresets: [{ id: 'skill-preset-1', name: 'Core skills', members: ['filesystem'] }],
+    },
+    scenarios: [
+      {
+        id: 'scene-full', name: '写代码', kind: 'full',
+        config: { disabledTools: ['write'], disabledSkills: [], prompt: { overrides: {}, disabled: [], custom: [], order: null } },
+      },
+      {
+        id: 'scene-prompt', name: '提示预设', kind: 'prompt',
+        config: { disabledTools: [], disabledSkills: [], prompt: { overrides: { a: 'b' }, disabled: [], custom: [], order: null } },
+      },
+    ],
+    currentPrompt: { overrides: {}, disabled: ['x'], custom: [], order: null },
+    ...overrides,
+  }
+}
+
+function makeBlankSource(overrides = {}) {
+  return {
+    suggestedPresetId: 'deck-new',
+    promptSource: 'empty',
+    warnings: [],
+    availableTools: ['bash', 'read', 'custom-tool'],
+    availableSkills: ['filesystem'],
+    draft: {
+      format: 2,
+      presetId: 'deck-new',
+      name: '',
+      description: '',
+      plugins: [],
+      allowedTools: [],
+      allowedSkills: [],
+      prompt: { overrides: {}, disabled: [], custom: [], order: null },
+      source: { kind: 'blank' },
+    },
+    ...overrides,
+  }
+}
+
+test('scenario pane no longer embeds the legacy Agent Preset creator card', () => {
+  const { ScenariosPane } = loadClient()
+  const tree = renderScenarios(ScenariosPane)
+  assert.equal(findButton(tree, '创建 Agent Preset…'), undefined)
+  assert.doesNotMatch(textOf(tree), /Agent Preset/)
+})
+
+test('bound prompt scenarios show an Agent prompt badge and a disabled delete action', async () => {
+  const scenario = {
+    id: 'scene-bound', name: '审查提示', kind: 'prompt', boundPresetId: 'review-deck',
+    counts: {
+      disabledTools: 0, disabledSkills: 0, promptOverrides: 2,
+      promptDisabled: 0, customSections: 0, customOrder: false,
+    },
+  }
+  const mounted = mountScenarios({ props: { snap: scenarioSnap([scenario]) } })
+  const tree = mounted.tree()
+  const text = textOf(tree)
+  assert.match(text, /Agent 提示策略 \/ 绑定 review-deck/)
+  assert.match(text, /不能单独删除/)
+  const remove = findButton(tree, '删除')
+  assert.equal(remove.props.disabled, true)
+  assert.equal(findButton(tree, '加载').props.disabled, false)
+  assert.equal(findButton(tree, '更新为当前').props.disabled, false)
+  assert.equal(findButton(tree, '重命名').props.disabled, false)
+
+  await findButton(tree, '加载').props.onClick()
+  const confirmText = textOf(mounted.tree())
+  assert.match(confirmText, /只替换系统提示设置/)
+})
+
+test('agent pane reports unavailable workspaces and disabled installs without blocking editing', async () => {
+  const unavailable = mountAgentPane({
+    call: async method => method === 'agentPresetWorkspace'
+      ? { available: false, reason: 'agent-preset-service-unavailable', canInstall: false, sessionAvailable: true, presets: [], catalog: {}, tools: [], skills: [], assets: {}, scenarios: [] }
+      : {},
+  })
+  await unavailable.settle()
+  let text = textOf(unavailable.tree())
+  assert.match(text, /暂时无法使用 Agent 预设创建器/)
+  assert.match(text, /当前运行环境没有可用的 Agent Preset 服务/)
+
+  const noInstall = mountAgentPane({
+    call: async (method) => {
+      if (method === 'agentPresetWorkspace') return makePresetWorkspace({ canInstall: false })
+      if (method === 'agentPresetSource') return makeBlankSource()
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await noInstall.settle()
+  await findButton(noInstall.tree(), '空白创建').props.onClick()
+  await noInstall.settle()
+  const tree = noInstall.tree()
+  text = textOf(tree)
+  assert.match(text, /无法直接安装/)
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-save').props.disabled, true)
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-v2-name').props.disabled, false)
+})
+
+test('agent pane builds a preset from blank with a subagent feature and saves through createAgentPresetV2', async () => {
+  const mounted = mountAgentPane({
+    call: async (method, payload) => {
+      if (method === 'agentPresetWorkspace') return makePresetWorkspace()
+      if (method === 'agentPresetSource') return makeBlankSource()
+      if (method === 'createAgentPresetV2') {
+        return {
+          presetId: payload.draft.presetId,
+          name: payload.draft.name,
+          packageName: 'dsh-context-deck-preset-' + payload.draft.presetId,
+          defaultToolCount: payload.draft.allowedTools.length,
+          defaultSkillCount: payload.draft.allowedSkills.length,
+          application: 'applied',
+        }
+      }
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await mounted.settle()
+  let tree = mounted.tree()
+  assert.deepEqual(plain(mounted.calls[0]), {
+    method: 'agentPresetWorkspace', payload: { sessionId: 's1' },
+  })
+  await findButton(tree, '空白创建').props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  assert.deepEqual(plain(mounted.calls[1]), {
+    method: 'agentPresetSource', payload: { sessionId: 's1', source: { kind: 'blank' } },
+  })
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-v2-id').props.value, 'deck-new')
+  assert.doesNotMatch(textOf(tree), /run_code/)
+  assert.ok(findToolCheckbox(tree, 'custom-tool'))
+
+  assert.equal(mounted.calls.filter(call => call.method === 'createAgentPresetV2').length, 0)
+  await nodeById(tree, 'cdeck-agentpreset-save').props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  assert.match(textOf(tree), /请填写 Agent Preset 名称/)
+  assert.equal(mounted.calls.filter(call => call.method === 'createAgentPresetV2').length, 0)
+
+  nodeById(tree, 'cdeck-agentpreset-v2-id').props.onChange({ target: { value: 'Bad_ID' } })
+  tree = mounted.tree()
+  nodeById(tree, 'cdeck-agentpreset-v2-name').props.onChange({ target: { value: '  代码审查  ' } })
+  tree = mounted.tree()
+  await nodeById(tree, 'cdeck-agentpreset-save').props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  assert.match(textOf(tree), /预设 ID 只能包含小写字母、数字和连字符/)
+  assert.equal(mounted.calls.filter(call => call.method === 'createAgentPresetV2').length, 0)
+
+  nodeById(tree, 'cdeck-agentpreset-v2-id').props.onChange({ target: { value: 'code-review' } })
+  tree = mounted.tree()
+  nodeById(tree, 'cdeck-agentpreset-v2-description').props.onChange({ target: { value: ' 审查改动 ' } })
+  tree = mounted.tree()
+
+  findToolCheckbox(tree, 'bash').props.onChange({ target: { checked: true } })
+  tree = mounted.tree()
+  assert.equal(findToolCheckbox(tree, 'bash').props.checked, true)
+  findSkillCheckbox(tree, 'filesystem').props.onChange({ target: { checked: true } })
+  tree = mounted.tree()
+  assert.equal(findSkillCheckbox(tree, 'filesystem').props.checked, true)
+
+  nodeById(tree, 'cdeck-add-feature-delegation').props.onChange({ target: { value: 'tool-subagent' } })
+  tree = mounted.tree()
+  await nodeById(tree, 'cdeck-add-feature-apply-delegation').props.onClick()
+  tree = mounted.tree()
+  assert.equal(nodesWithProp(tree, 'data-feature-id', 'tool-subagent').length, 1)
+  assert.ok(nodesWithProp(tree, 'data-add-instance', 'tool-subagent').length > 0)
+  assert.equal(findToolCheckbox(tree, 'subagent').props.checked, true)
+  assert.equal(findToolCheckbox(tree, 'list_subagent_models').props.checked, true)
+
+  const presetSelect = findFieldControl(tree, 'tool-subagent', 'agentPreset')
+  assert.equal(presetSelect.type, 'select')
+  assert.equal(presetSelect.props.value, '')
+  presetSelect.props.onChange({ target: { value: 'worker' } })
+  tree = mounted.tree()
+  assert.equal(findFieldControl(tree, 'tool-subagent', 'agentPreset').props.value, 'worker')
+
+  const allowedBox = findFieldControl(tree, 'tool-subagent', 'allowedAgentPresets', { 'data-preset-id': 'reviewer' })
+  assert.equal(allowedBox.props.checked, false)
+  allowedBox.props.onChange({ target: { checked: true } })
+  tree = mounted.tree()
+  assert.equal(findFieldControl(tree, 'tool-subagent', 'allowedAgentPresets', { 'data-preset-id': 'reviewer' }).props.checked, true)
+
+  const provider = findFieldControl(tree, 'tool-subagent', 'provider')
+  assert.equal(provider.props.value, 'spawn')
+  provider.props.onChange({ target: { value: 'spawn-worker' } })
+  tree = mounted.tree()
+  assert.equal(findFieldControl(tree, 'tool-subagent', 'provider').props.value, 'spawn-worker')
+
+  const discovery = findFieldControl(tree, 'tool-subagent', 'modelDiscovery')
+  assert.equal(discovery.props.checked, true)
+  discovery.props.onChange({ target: { checked: false } })
+  tree = mounted.tree()
+  assert.equal(findToolCheckbox(tree, 'list_subagent_models'), undefined)
+  findFieldControl(tree, 'tool-subagent', 'modelDiscovery').props.onChange({ target: { checked: true } })
+  tree = mounted.tree()
+  assert.equal(findToolCheckbox(tree, 'list_subagent_models').props.checked, true)
+
+  await nodeById(tree, 'cdeck-agentpreset-save').props.onClick()
+  await mounted.settle()
+  const createCalls = mounted.calls.filter(call => call.method === 'createAgentPresetV2')
+  assert.equal(createCalls.length, 1)
+  const sent = createCalls[0].payload.draft
+  assert.equal(sent.presetId, 'code-review')
+  assert.equal(sent.name, '代码审查')
+  assert.equal(sent.description, '审查改动')
+  assert.deepEqual(sent.allowedTools, ['bash', 'list_subagent_models', 'subagent'])
+  assert.deepEqual(sent.allowedSkills, ['filesystem'])
+  assert.deepEqual(sent.source, { kind: 'blank' })
+  assert.deepEqual(sent.prompt, { overrides: {}, disabled: [], custom: [], order: null })
+  const group = sent.plugins.find(entry => entry.id === 'delegation')
+  assert.ok(group)
+  assert.equal(group.name, 'cordis:group')
+  assert.equal(group.group, true)
+  assert.deepEqual(group.isolate, { workflowEngine: true })
+  const subagent = group.config.find(entry => entry.id === 'tool-subagent')
+  assert.ok(subagent)
+  assert.equal(subagent.name, '@deepseek-ai/dsh-tool-subagent')
+  assert.equal(subagent.config.agentPreset, 'worker')
+  assert.deepEqual(subagent.config.allowedAgentPresets, ['reviewer'])
+  assert.equal(subagent.config.provider, 'spawn-worker')
+  assert.equal(subagent.config.toolName, 'subagent')
+  assert.equal(subagent.config.modelDiscovery, true)
+
+  tree = mounted.tree()
+  const text = textOf(tree)
+  assert.match(text, /Agent 预设已创建/)
+  assert.match(text, /代码审查/)
+  assert.match(text, /dsh-context-deck-preset-code-review/)
+  assert.match(text, /默认设置：3 个工具、1 个技能及系统提示已随预设保存/)
+  assert.doesNotMatch(text, /提示场景/)
+  assert.match(text, /当前会话未切换/)
+  assert.match(text, /请在新会话的模式选择器中选择该预设/)
+  assert.ok(findButton(tree, '新建另一个'))
+})
+
+test('agent pane reports a restart-required install and warns when an existing ID is taken', async () => {
+  const mounted = mountAgentPane({
+    call: async (method, payload) => {
+      if (method === 'agentPresetWorkspace') return makePresetWorkspace()
+      if (method === 'agentPresetSource') return makeBlankSource()
+      if (method === 'createAgentPresetV2') {
+        return {
+          presetId: payload.draft.presetId,
+          name: payload.draft.name,
+          packageName: 'dsh-context-deck-preset-' + payload.draft.presetId,
+          defaultToolCount: payload.draft.allowedTools.length,
+          defaultSkillCount: payload.draft.allowedSkills.length,
+          application: 'restart-required',
+          warnings: ['restart pending'],
+        }
+      }
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await mounted.settle()
+  await findButton(mounted.tree(), '空白创建').props.onClick()
+  await mounted.settle()
+  let tree = mounted.tree()
+  nodeById(tree, 'cdeck-agentpreset-v2-id').props.onChange({ target: { value: 'standard' } })
+  tree = mounted.tree()
+  nodeById(tree, 'cdeck-agentpreset-v2-name').props.onChange({ target: { value: 'Restart Review' } })
+  tree = mounted.tree()
+  await nodeById(tree, 'cdeck-agentpreset-save').props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  assert.match(textOf(tree), /已有使用该 ID 的 Agent Preset/)
+  assert.equal(mounted.calls.filter(call => call.method === 'createAgentPresetV2').length, 0)
+
+  nodeById(tree, 'cdeck-agentpreset-v2-id').props.onChange({ target: { value: 'restart-review' } })
+  tree = mounted.tree()
+  await nodeById(tree, 'cdeck-agentpreset-save').props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  const text = textOf(tree)
+  assert.match(text, /需要重启 DSH/)
+  assert.match(text, /当前会话未切换/)
+  assert.match(text, /restart pending/)
+  assert.doesNotMatch(text, /请在新会话的模式选择器中选择该预设/)
+  assert.ok(findButton(tree, '新建另一个'))
+})
+
+test('agent pane copies preset sources with warnings and keeps unknown rows untouched', async () => {
+  const unknown = { id: 'custom-row', name: '@deepseek-ai/dsh-unknown', config: { nested: true } }
+  const draft = {
+    format: 2,
+    presetId: 'deck-copy',
+    name: 'Copied',
+    description: '',
+    plugins: [{ id: 'tool-bash', name: '@deepseek-ai/dsh-tool-bash' }, unknown],
+    allowedTools: ['bash'],
+    allowedSkills: [],
+    prompt: { overrides: {}, disabled: [], custom: [], order: null },
+    source: { kind: 'preset', presetId: 'standard' },
+  }
+  const mounted = mountAgentPane({
+    call: async (method, payload) => {
+      if (method === 'agentPresetWorkspace') return makePresetWorkspace()
+      if (method === 'agentPresetSource') {
+        return {
+          suggestedPresetId: 'deck-copy',
+          promptSource: 'linked-scenario-missing',
+          warnings: ['Prompt scenario for preset "standard" is missing'],
+          availableTools: ['bash'],
+          availableSkills: [],
+          draft,
+        }
+      }
+      if (method === 'createAgentPresetV2') {
+        return {
+          presetId: payload.draft.presetId,
+          name: payload.draft.name,
+          packageName: 'dsh-context-deck-preset-' + payload.draft.presetId,
+          defaultToolCount: payload.draft.allowedTools.length,
+          defaultSkillCount: payload.draft.allowedSkills.length,
+          application: 'applied',
+        }
+      }
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await mounted.settle()
+  let tree = mounted.tree()
+  const sourceSelect = nodeById(tree, 'cdeck-agentpreset-source-preset')
+  assert.ok(sourceSelect)
+  const brokenOption = collectOptions(sourceSelect).find(node => node.props.value === 'broken-one')
+  assert.equal(brokenOption.props.disabled, true)
+  sourceSelect.props.onChange({ target: { value: 'standard' } })
+  tree = mounted.tree()
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-source-preset-copy').props.disabled, false)
+  await nodeById(tree, 'cdeck-agentpreset-source-preset-copy').props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  assert.deepEqual(plain(mounted.calls[1]), {
+    method: 'agentPresetSource', payload: { sessionId: 's1', source: { kind: 'preset', presetId: 'standard' } },
+  })
+  let text = textOf(tree)
+  assert.match(text, /Prompt scenario for preset "standard" is missing/)
+  assert.match(text, /提示来源：已绑定的提示场景缺失/)
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-v2-name').props.value, 'Copied')
+  assert.equal(nodesWithProp(tree, 'data-feature-id', 'tool-bash').length, 1)
+  assert.equal(nodesWithProp(tree, 'data-feature-id', 'custom-row').length, 0)
+
+  await nodeById(tree, 'cdeck-agentpreset-save').props.onClick()
+  await mounted.settle()
+  const sent = mounted.calls.find(call => call.method === 'createAgentPresetV2').payload.draft
+  assert.deepEqual(sent.plugins[0], { id: 'tool-bash', name: '@deepseek-ai/dsh-tool-bash' })
+  assert.deepEqual(sent.plugins[1], unknown)
+  text = textOf(mounted.tree())
+  assert.match(text, /Agent 预设已创建/)
+})
+
+function collectOptions(tree) {
+  const nodes = []
+  collectNodes(tree, nodes)
+  return nodes.filter(node => node.type === 'option')
+}
+
+test('agent pane serializes and applies advanced YAML and keeps the editor open on parse failure', async () => {
+  const bashEntry = { id: 'tool-bash', name: '@deepseek-ai/dsh-tool-bash' }
+  const fsEntry = { id: 'tool-fs', name: '@deepseek-ai/dsh-tool-fs' }
+  const draft = {
+    format: 2,
+    presetId: 'deck-yaml',
+    name: 'YAML Deck',
+    description: '',
+    plugins: [bashEntry],
+    allowedTools: ['bash'],
+    allowedSkills: [],
+    prompt: { overrides: {}, disabled: [], custom: [], order: null },
+    source: { kind: 'blank' },
+  }
+  let parseAttempts = 0
+  const mounted = mountAgentPane({
+    call: async (method) => {
+      if (method === 'agentPresetWorkspace') return makePresetWorkspace()
+      if (method === 'agentPresetSource') {
+        return { suggestedPresetId: 'deck-yaml', promptSource: 'empty', warnings: [], availableTools: ['bash'], availableSkills: [], draft }
+      }
+      if (method === 'agentPresetComposeYaml') return { yaml: '- id: tool-bash\n  name: "@deepseek-ai/dsh-tool-bash"\n' }
+      if (method === 'agentPresetParseYaml') {
+        parseAttempts += 1
+        if (parseAttempts === 1) return { plugins: [bashEntry, fsEntry] }
+        throw new Error('composition YAML has duplicate id "tool-bash"')
+      }
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await mounted.settle()
+  await findButton(mounted.tree(), '空白创建').props.onClick()
+  await mounted.settle()
+  let tree = mounted.tree()
+  await nodeById(tree, 'cdeck-agentpreset-yaml-toggle').props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  assert.deepEqual(plain(mounted.calls.find(call => call.method === 'agentPresetComposeYaml').payload), {
+    plugins: [bashEntry],
+  })
+  const yamlText = nodeById(tree, 'cdeck-agentpreset-yaml-text')
+  assert.match(yamlText.props.value, /tool-bash/)
+  await nodeById(tree, 'cdeck-agentpreset-yaml-apply').props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  assert.deepEqual(plain(mounted.calls.find(call => call.method === 'agentPresetParseYaml').payload), {
+    yaml: yamlText.props.value,
+  })
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-yaml-text'), undefined)
+  assert.equal(findToolCheckbox(tree, 'bash').props.checked, true)
+  assert.equal(findToolCheckbox(tree, 'read').props.checked, true)
+  assert.equal(findToolCheckbox(tree, 'write').props.checked, true)
+
+  await nodeById(tree, 'cdeck-agentpreset-yaml-toggle').props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  await nodeById(tree, 'cdeck-agentpreset-yaml-apply').props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  assert.match(textOf(tree), /解析 YAML 失败：composition YAML has duplicate id "tool-bash"/)
+  assert.ok(nodeById(tree, 'cdeck-agentpreset-yaml-text'))
+})
+
+test('agent pane removes feature instances, drops emptied known groups, and cleans up their tools', async () => {
+  const draft = {
+    format: 2,
+    presetId: 'deck-remove',
+    name: 'Remove Deck',
+    description: '',
+    plugins: [
+      {
+        id: 'delegation', name: 'cordis:group', group: true, isolate: { workflowEngine: true },
+        config: [
+          {
+            id: 'tool-subagent', name: '@deepseek-ai/dsh-tool-subagent',
+            config: { provider: 'spawn', toolName: 'subagent', modelDiscovery: true },
+          },
+        ],
+      },
+      { id: 'custom-row', name: '@deepseek-ai/dsh-unknown' },
+    ],
+    allowedTools: ['bash', 'list_subagent_models', 'subagent'],
+    allowedSkills: [],
+    prompt: { overrides: {}, disabled: [], custom: [], order: null },
+    source: { kind: 'blank' },
+  }
+  const mounted = mountAgentPane({
+    call: async (method, payload) => {
+      if (method === 'agentPresetWorkspace') return makePresetWorkspace()
+      if (method === 'agentPresetSource') {
+        return { suggestedPresetId: 'deck-remove', promptSource: 'empty', warnings: [], availableTools: ['bash'], availableSkills: [], draft }
+      }
+      if (method === 'createAgentPresetV2') {
+        return {
+          presetId: payload.draft.presetId, name: payload.draft.name,
+          packageName: 'dsh-context-deck-preset-' + payload.draft.presetId,
+          defaultToolCount: payload.draft.allowedTools.length,
+          defaultSkillCount: payload.draft.allowedSkills.length,
+          application: 'applied',
+        }
+      }
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await mounted.settle()
+  await findButton(mounted.tree(), '空白创建').props.onClick()
+  await mounted.settle()
+  let tree = mounted.tree()
+  const remove = nodesWithProp(tree, 'data-remove-feature', 'tool-subagent')
+    .find(node => node.type === 'button')
+  assert.ok(remove)
+  await remove.props.onClick()
+  tree = mounted.tree()
+  assert.equal(nodesWithProp(tree, 'data-feature-id', 'tool-subagent').length, 0)
+  assert.equal(findToolCheckbox(tree, 'subagent').props.checked, false)
+
+  await nodeById(tree, 'cdeck-agentpreset-save').props.onClick()
+  await mounted.settle()
+  const sent = mounted.calls.find(call => call.method === 'createAgentPresetV2').payload.draft
+  assert.deepEqual(sent.plugins, [{ id: 'custom-row', name: '@deepseek-ai/dsh-unknown' }])
+  assert.deepEqual(sent.allowedTools, ['bash'])
+})
+
+test('agent pane adds another multi-instance feature into the existing group with a unique id', async () => {
+  const draft = {
+    format: 2,
+    presetId: 'deck-multi',
+    name: 'Multi Deck',
+    description: '',
+    plugins: [
+      {
+        id: 'delegation', name: 'cordis:group', group: true, isolate: { workflowEngine: true },
+        config: [
+          {
+            id: 'tool-subagent', name: '@deepseek-ai/dsh-tool-subagent',
+            config: { provider: 'spawn', toolName: 'subagent', modelDiscovery: true },
+          },
+        ],
+      },
+    ],
+    allowedTools: ['list_subagent_models', 'subagent'],
+    allowedSkills: [],
+    prompt: { overrides: {}, disabled: [], custom: [], order: null },
+    source: { kind: 'blank' },
+  }
+  const mounted = mountAgentPane({
+    call: async (method, payload) => {
+      if (method === 'agentPresetWorkspace') return makePresetWorkspace()
+      if (method === 'agentPresetSource') {
+        return { suggestedPresetId: 'deck-multi', promptSource: 'empty', warnings: [], availableTools: [], availableSkills: [], draft }
+      }
+      if (method === 'createAgentPresetV2') {
+        return {
+          presetId: payload.draft.presetId, name: payload.draft.name,
+          packageName: 'pkg',
+          defaultToolCount: payload.draft.allowedTools.length,
+          defaultSkillCount: payload.draft.allowedSkills.length,
+          application: 'applied',
+        }
+      }
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await mounted.settle()
+  await findButton(mounted.tree(), '空白创建').props.onClick()
+  await mounted.settle()
+  let tree = mounted.tree()
+  const addAnother = nodesWithProp(tree, 'data-add-instance', 'tool-subagent')
+    .find(node => node.type === 'button')
+  assert.ok(addAnother)
+  await addAnother.props.onClick()
+  tree = mounted.tree()
+  assert.equal(nodesWithProp(tree, 'data-feature-id', 'tool-subagent').length, 2)
+  await nodeById(tree, 'cdeck-agentpreset-save').props.onClick()
+  await mounted.settle()
+  const sent = mounted.calls.find(call => call.method === 'createAgentPresetV2').payload.draft
+  const groups = sent.plugins.filter(entry => entry.id === 'delegation')
+  assert.equal(groups.length, 1)
+  assert.equal(groups[0].name, 'cordis:group')
+  assert.deepEqual(groups[0].config.map(entry => entry.id), ['tool-subagent', 'tool-subagent-2'])
+  assert.deepEqual(groups[0].config[1].config, {
+    provider: 'spawn', toolName: 'subagent-2', modelSelection: true, modelDiscovery: false,
+  })
+  assert.deepEqual(sent.allowedTools, ['list_subagent_models', 'subagent', 'subagent-2'])
+})
+
+test('agent pane loads, saves, and deletes tool presets while keeping the draft', async () => {
+  const assets = {
+    toolPresets: [{ id: 'tool-preset-1', name: 'Baseline tools', members: ['read', 'bash'] }],
+    skillPresets: [{ id: 'skill-preset-1', name: 'Core skills', members: ['filesystem'] }],
+  }
+  const mounted = mountAgentPane({
+    call: async (method, payload) => {
+      if (method === 'agentPresetWorkspace') {
+        return makePresetWorkspace({ assets: JSON.parse(JSON.stringify(assets)) })
+      }
+      if (method === 'agentPresetSource') return makeBlankSource()
+      if (method === 'saveFragmentPreset') {
+        const asset = { id: 'tool-preset-2', name: payload.name, members: payload.members }
+        assets.toolPresets.push(asset)
+        return { asset }
+      }
+      if (method === 'deleteFragmentPreset') {
+        assets.toolPresets = assets.toolPresets.filter(asset => asset.id !== payload.id)
+        return { deleted: payload.id }
+      }
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await mounted.settle()
+  await findButton(mounted.tree(), '空白创建').props.onClick()
+  await mounted.settle()
+  let tree = mounted.tree()
+  nodeById(tree, 'cdeck-agentpreset-v2-name').props.onChange({ target: { value: 'Keep Me' } })
+  tree = mounted.tree()
+  nodeById(tree, 'cdeck-agentpreset-tool-preset').props.onChange({ target: { value: 'tool-preset-1' } })
+  tree = mounted.tree()
+  const replace = nodesWithProp(tree, 'data-asset', 'tool-replace').find(node => node.type === 'button')
+  assert.equal(replace.props.disabled, false)
+  await replace.props.onClick()
+  tree = mounted.tree()
+  assert.equal(findToolCheckbox(tree, 'read').props.checked, true)
+  assert.equal(findToolCheckbox(tree, 'bash').props.checked, true)
+  assert.equal(findToolCheckbox(tree, 'write').props.checked, false)
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-v2-name').props.value, 'Keep Me')
+
+  nodeById(tree, 'cdeck-agentpreset-tool-preset-name').props.onChange({ target: { value: ' My tools ' } })
+  tree = mounted.tree()
+  await nodeById(tree, 'cdeck-agentpreset-save-tool-preset').props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  const saveCall = mounted.calls.find(call => call.method === 'saveFragmentPreset')
+  assert.deepEqual(plain(saveCall.payload), { kind: 'tool', name: 'My tools', members: ['bash', 'read'] })
+  assert.equal(mounted.calls.filter(call => call.method === 'agentPresetWorkspace').length, 2)
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-tool-preset').props.value, 'tool-preset-2')
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-v2-name').props.value, 'Keep Me')
+
+  const remove = nodesWithProp(tree, 'data-asset', 'tool-delete').find(node => node.type === 'button')
+  await remove.props.onClick()
+  tree = mounted.tree()
+  const confirm = nodesWithProp(tree, 'data-asset', 'tool-confirm-delete').find(node => node.type === 'button')
+  assert.ok(confirm)
+  await confirm.props.onClick()
+  await mounted.settle()
+  const deleteCall = mounted.calls.find(call => call.method === 'deleteFragmentPreset')
+  assert.deepEqual(plain(deleteCall.payload), { kind: 'tool', id: 'tool-preset-2' })
+  assert.equal(mounted.calls.filter(call => call.method === 'agentPresetWorkspace').length, 3)
+  tree = mounted.tree()
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-tool-preset').props.value, '')
+})
+
+test('agent pane captures and clears the session prompt policy', async () => {
+  const mounted = mountAgentPane({
+    call: async (method) => {
+      if (method === 'agentPresetWorkspace') {
+        return makePresetWorkspace({
+          currentPrompt: { overrides: { intro: 'Hi' }, disabled: ['persona'], custom: [], order: ['intro'] },
+        })
+      }
+      if (method === 'agentPresetSource') return makeBlankSource()
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await mounted.settle()
+  await findButton(mounted.tree(), '空白创建').props.onClick()
+  await mounted.settle()
+  let tree = mounted.tree()
+  let text = textOf(tree)
+  assert.match(text, /系统提示：未修改/)
+  assert.match(text, /未启用自定义顺序/)
+  const useCurrent = nodeById(tree, 'cdeck-agentpreset-use-current-prompt')
+  assert.equal(useCurrent.props.disabled, false)
+  await useCurrent.props.onClick()
+  tree = mounted.tree()
+  text = textOf(tree)
+  assert.match(text, /系统提示：改写 1 处 · 禁用 1 个区段 · 自定义顺序/)
+  assert.match(text, /已启用自定义顺序/)
+  await nodeById(tree, 'cdeck-agentpreset-clear-prompt').props.onClick()
+  tree = mounted.tree()
+  text = textOf(tree)
+  assert.match(text, /系统提示：未修改/)
+  assert.match(text, /未启用自定义顺序/)
+
+  const withoutPrompt = mountAgentPane({
+    call: async (method) => {
+      if (method === 'agentPresetWorkspace') return makePresetWorkspace({ currentPrompt: undefined })
+      if (method === 'agentPresetSource') return makeBlankSource()
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await withoutPrompt.settle()
+  await findButton(withoutPrompt.tree(), '空白创建').props.onClick()
+  await withoutPrompt.settle()
+  assert.equal(nodeById(withoutPrompt.tree(), 'cdeck-agentpreset-use-current-prompt').props.disabled, true)
+})
+
+function makeManagedItem(overrides = {}) {
+  return {
+    presetId: 'review-v2',
+    name: 'Review V2',
+    description: 'Allowlist preset',
+    format: 2,
+    legacy: false,
+    packageName: 'dsh-context-deck-preset-review-v2',
+    defaultToolCount: 2,
+    defaultSkillCount: 1,
+    health: 'ok',
+    isDefault: false,
+    liveSessions: 0,
+    installed: true,
+    enabled: true,
+    canEdit: true,
+    canDelete: true,
+    pending: null,
+    ...overrides,
+  }
+}
+
+function makeManagementResponse(managed, overrides = {}) {
+  return {
+    managed,
+    warnings: [],
+    hasHmr: true,
+    ...overrides,
+  }
+}
+
+function makeEditableDraft(overrides = {}) {
+  return {
+    format: 2,
+    presetId: 'review-v2',
+    name: 'Review V2',
+    description: 'Allowlist preset',
+    plugins: [
+      { id: 'tool-bash', name: '@deepseek-ai/dsh-tool-bash' },
+      {
+        id: 'delegation', name: 'cordis:group', group: true,
+        isolate: { workflowEngine: true },
+        config: [
+          {
+            id: 'tool-subagent', name: '@deepseek-ai/dsh-tool-subagent',
+            config: { provider: 'spawn', toolName: 'subagent', modelDiscovery: true },
+          },
+        ],
+      },
+    ],
+    allowedTools: ['read', 'subagent'],
+    allowedSkills: ['filesystem'],
+    prompt: {
+      overrides: { core: { text: 'Review prompt.', interpolate: false } },
+      disabled: [],
+      custom: [],
+      order: null,
+    },
+    source: { kind: 'blank' },
+    ...overrides,
+  }
+}
+
+function makeEditSource(overrides = {}) {
+  return {
+    presetId: 'review-v2',
+    format: 2,
+    name: 'Review V2',
+    description: 'Allowlist preset',
+    packageName: 'dsh-context-deck-preset-review-v2',
+    revision: 'rev-1',
+    liveSessions: 0,
+    draft: makeEditableDraft(),
+    availableTools: ['bash', 'read', 'subagent'],
+    availableSkills: ['filesystem'],
+    warnings: [],
+    ...overrides,
+  }
+}
+
+async function openAgentManagement(mounted) {
+  const button = nodeById(mounted.tree(), 'cdeck-agentpreset-view-manage')
+  assert.ok(button)
+  await button.props.onClick()
+  await mounted.settle()
+}
+
+function managedCard(tree, presetId) {
+  return nodesWithProp(tree, 'data-managed-preset', presetId)
+    .find(node => node.type === 'article')
+}
+
+test('agent management lists only generated presets with status, default, legacy, and default-setting markers', async () => {
+  const items = [
+    makeManagedItem({ presetId: 'review-v2', name: 'Review V2', liveSessions: 2 }),
+    makeManagedItem({
+      presetId: 'default-gen', name: 'Default Generated', isDefault: true,
+      canDelete: false, deleteBlockedReason: 'default-preset',
+    }),
+    makeManagedItem({
+      presetId: 'legacy-gen', name: 'Legacy Generated', format: 1, legacy: true,
+      canEdit: false, canDelete: true, packageName: 'dsh-context-deck-preset-legacy-gen',
+    }),
+    makeManagedItem({
+      presetId: 'pending-gen', name: 'Pending Update', health: 'pending-update',
+      pending: 'update', pendingError: 'previous maintenance failed',
+      packageName: 'dsh-context-deck-preset-pending-gen',
+    }),
+    makeManagedItem({
+      presetId: 'broken-gen', name: 'Broken Generated', health: 'broken',
+      broken: 'activation failed', canEdit: false,
+      packageName: 'dsh-context-deck-preset-broken-gen',
+    }),
+    makeManagedItem({
+      presetId: 'unavailable-gen', name: 'Unavailable Generated', health: 'unavailable',
+      canEdit: false, canDelete: false, deleteBlockedReason: 'plugin-manager-unavailable',
+      packageName: 'dsh-context-deck-preset-unavailable-gen',
+    }),
+  ]
+  const mounted = mountAgentPane({
+    call: async (method) => {
+      if (method === 'agentPresetWorkspace') return makePresetWorkspace()
+      if (method === 'agentPresetManagement') {
+        return makeManagementResponse(items, { warnings: ['inventory warning'], defaultPresetId: 'default-gen' })
+      }
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await mounted.settle()
+  assert.equal(mounted.calls.some(call => call.method === 'agentPresetManagement'), false)
+  let tree = mounted.tree()
+  assert.ok(nodeById(tree, 'cdeck-agentpreset-view-create'))
+  assert.ok(nodeById(tree, 'cdeck-agentpreset-view-manage'))
+  assert.ok(nodeById(tree, 'cdeck-agentpreset-source-blank'))
+
+  await openAgentManagement(mounted)
+  assert.deepEqual(plain(mounted.calls.find(call => call.method === 'agentPresetManagement').payload), {})
+  tree = mounted.tree()
+  const text = textOf(tree)
+  assert.match(text, /只列出由 Context Deck 生成的 Agent 预设/)
+  assert.match(text, /内置和第三方预设不会出现/)
+  assert.match(text, /inventory warning/)
+  assert.equal(managedCard(tree, 'standard'), undefined)
+  assert.doesNotMatch(text, /Standard/)
+  assert.equal(nodesWithProp(tree, 'data-managed-preset', 'review-v2').length, 1)
+
+  const reviewText = textOf(managedCard(tree, 'review-v2'))
+  assert.match(reviewText, /Review V2/)
+  assert.match(reviewText, /ID：review-v2/)
+  assert.match(reviewText, /活动会话 2 个/)
+  assert.match(reviewText, /默认设置：2 个工具 · 1 个技能 · 提示随预设保存/)
+  assert.match(reviewText, /健康/)
+
+  const defaultText = textOf(managedCard(tree, 'default-gen'))
+  assert.match(defaultText, /默认预设/)
+  assert.match(defaultText, /请先在 DSH 的 Agent Preset 设置中更换默认预设/)
+  const defaultDelete = nodesWithProp(tree, 'data-manage-delete', 'default-gen')
+    .find(node => node.type === 'button')
+  assert.equal(defaultDelete.props.disabled, true)
+  assert.equal(defaultDelete.props.title, '这是当前默认预设，不能删除；请先在 DSH 的 Agent Preset 设置中更换默认预设。')
+
+  const legacyText = textOf(managedCard(tree, 'legacy-gen'))
+  assert.match(legacyText, /旧版（只读）/)
+  assert.match(legacyText, /旧版生成预设为只读/)
+  assert.equal(nodesWithProp(tree, 'data-manage-edit', 'legacy-gen')
+    .find(node => node.type === 'button').props.disabled, true)
+  assert.equal(nodesWithProp(tree, 'data-manage-delete', 'legacy-gen')
+    .find(node => node.type === 'button').props.disabled, false)
+
+  const pendingText = textOf(managedCard(tree, 'pending-gen'))
+  assert.match(pendingText, /待重启更新/)
+  assert.match(pendingText, /上次处理失败：previous maintenance failed/)
+  assert.equal(nodesWithProp(tree, 'data-manage-edit', 'pending-gen')
+    .find(node => node.type === 'button').props.disabled, false)
+
+  const brokenText = textOf(managedCard(tree, 'broken-gen'))
+  assert.match(brokenText, /损坏/)
+  assert.match(brokenText, /损坏原因：activation failed/)
+  assert.match(brokenText, /该预设当前不可编辑/)
+  assert.equal(nodesWithProp(tree, 'data-manage-edit', 'broken-gen')
+    .find(node => node.type === 'button').props.disabled, true)
+
+  const unavailableText = textOf(managedCard(tree, 'unavailable-gen'))
+  assert.match(unavailableText, /不可用/)
+  assert.match(unavailableText, /当前环境没有可用的插件管理器，无法删除生成的预设/)
+  assert.equal(nodesWithProp(tree, 'data-manage-delete', 'unavailable-gen')
+    .find(node => node.type === 'button').props.disabled, true)
+
+})
+
+test('agent management edits a generated preset with revision and refreshes the list after saving', async () => {
+  const mounted = mountAgentPane({
+    call: async (method, payload) => {
+      if (method === 'agentPresetWorkspace') return makePresetWorkspace()
+      if (method === 'agentPresetManagement') {
+        return makeManagementResponse([makeManagedItem({ liveSessions: 1 })])
+      }
+      if (method === 'agentPresetEditSource') {
+        return makeEditSource({
+          liveSessions: 1,
+          warnings: ['edit source warning'],
+          availableTools: ['bash', 'read', 'subagent'],
+        })
+      }
+      if (method === 'updateAgentPresetV2') {
+        return {
+          presetId: payload.draft.presetId,
+          name: payload.draft.name,
+          description: payload.draft.description,
+          packageName: 'dsh-context-deck-preset-review-v2',
+          defaultToolCount: payload.draft.allowedTools.length,
+          defaultSkillCount: payload.draft.allowedSkills.length,
+          application: 'applied',
+          revision: 'rev-2',
+        }
+      }
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await mounted.settle()
+  await openAgentManagement(mounted)
+  let tree = mounted.tree()
+  const editButton = nodesWithProp(tree, 'data-manage-edit', 'review-v2')
+    .find(node => node.type === 'button')
+  assert.equal(editButton.props.disabled, false)
+  await editButton.props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  assert.deepEqual(plain(mounted.calls.find(call => call.method === 'agentPresetEditSource').payload), {
+    presetId: 'review-v2',
+  })
+  assert.equal(mounted.calls.some(call => call.method === 'agentPresetSource'), false)
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-view-manage'), undefined)
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-source-blank'), undefined)
+  let text = textOf(tree)
+  assert.match(text, /编辑预设/)
+  assert.match(text, /编辑：review-v2/)
+  assert.match(text, /edit source warning/)
+  assert.match(text, /当前有 1 个活动会话正在使用该预设；保存后需重启生效，活动会话保持旧配置。/)
+  assert.match(text, /默认提示随预设保存，不再创建或绑定提示场景；新会话使用默认提示，会话内仍可修改。/)
+  assert.equal(textOf(nodeById(tree, 'cdeck-agentpreset-edit-package')), 'dsh-context-deck-preset-review-v2')
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-v2-id').props.value, 'review-v2')
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-v2-id').props.disabled, true)
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-v2-name').props.disabled, false)
+  assert.ok(findButton(tree, '取消编辑并返回管理'))
+  assert.ok(findButton(tree, '保存预设修改'))
+
+  nodeById(tree, 'cdeck-agentpreset-v2-name').props.onChange({ target: { value: '  Review V2 Updated  ' } })
+  tree = mounted.tree()
+  nodeById(tree, 'cdeck-agentpreset-v2-description').props.onChange({ target: { value: ' Updated description ' } })
+  tree = mounted.tree()
+  findToolCheckbox(tree, 'bash').props.onChange({ target: { checked: true } })
+  tree = mounted.tree()
+  assert.equal(mounted.calls.filter(call => call.method === 'updateAgentPresetV2').length, 0)
+
+  await nodeById(tree, 'cdeck-agentpreset-save').props.onClick()
+  await mounted.settle()
+  const updateCall = mounted.calls.find(call => call.method === 'updateAgentPresetV2')
+  assert.equal(updateCall.payload.revision, 'rev-1')
+  assert.equal(updateCall.payload.draft.presetId, 'review-v2')
+  assert.equal(updateCall.payload.draft.name, 'Review V2 Updated')
+  assert.equal(updateCall.payload.draft.description, 'Updated description')
+  assert.deepEqual(updateCall.payload.draft.allowedTools, ['bash', 'read', 'subagent'])
+  assert.deepEqual(updateCall.payload.draft.source, { kind: 'blank' })
+  assert.equal(mounted.calls.filter(call => call.method === 'agentPresetManagement').length, 2)
+  tree = mounted.tree()
+  text = textOf(tree)
+  assert.match(text, /预设修改已保存/)
+  assert.match(text, /已更新「Review V2 Updated」（review-v2）。安装包：dsh-context-deck-preset-review-v2；默认设置：3 个工具、1 个技能及系统提示已随预设保存。/)
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-save'), undefined)
+  assert.ok(findButton(tree, '返回管理列表'))
+
+  await findButton(tree, '返回管理列表').props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  assert.ok(nodeById(tree, 'cdeck-agentpreset-view-manage'))
+  assert.ok(managedCard(tree, 'review-v2'))
+  assert.equal(mounted.calls.filter(call => call.method === 'agentPresetManagement').length, 3)
+})
+
+test('agent management save reports both restart-required reasons distinctly', async () => {
+  for (const restartReason of ['preset-in-use', 'no-hmr']) {
+    const mounted = mountAgentPane({
+      call: async (method, payload) => {
+        if (method === 'agentPresetWorkspace') return makePresetWorkspace()
+        if (method === 'agentPresetManagement') return makeManagementResponse([makeManagedItem()])
+        if (method === 'agentPresetEditSource') return makeEditSource()
+        if (method === 'updateAgentPresetV2') {
+          return {
+            presetId: payload.draft.presetId,
+            name: payload.draft.name,
+            description: payload.draft.description,
+            packageName: 'dsh-context-deck-preset-review-v2',
+            defaultToolCount: payload.draft.allowedTools.length,
+            defaultSkillCount: payload.draft.allowedSkills.length,
+            application: 'restart-required',
+            restartReason,
+            revision: 'rev-2',
+          }
+        }
+        throw new Error('unexpected call: ' + method)
+      },
+    })
+    await mounted.settle()
+    await openAgentManagement(mounted)
+    await nodesWithProp(mounted.tree(), 'data-manage-edit', 'review-v2')
+      .find(node => node.type === 'button').props.onClick()
+    await mounted.settle()
+    await nodeById(mounted.tree(), 'cdeck-agentpreset-save').props.onClick()
+    await mounted.settle()
+    const text = textOf(mounted.tree())
+    assert.match(text, /已保存，重启后生效/)
+    assert.match(text, /已保存对「Review V2」（review-v2）的修改，需要重启 DSH 后生效/)
+    if (restartReason === 'preset-in-use') {
+      assert.match(text, /当前使用该预设的活动会话保持旧配置；新会话或重启后使用新配置/)
+    } else {
+      assert.doesNotMatch(text, /当前使用该预设的活动会话保持旧配置/)
+    }
+    assert.equal(mounted.calls.find(call => call.method === 'updateAgentPresetV2').payload.revision, 'rev-1')
+  }
+})
+
+test('agent management surfaces PRESET_CHANGED conflicts and shows the default-prompt note', async () => {
+  const conflict = new Error('This preset changed since it was opened; reload it before saving')
+  conflict.code = 'PRESET_CHANGED'
+  const mounted = mountAgentPane({
+    call: async (method) => {
+      if (method === 'agentPresetWorkspace') return makePresetWorkspace()
+      if (method === 'agentPresetManagement') return makeManagementResponse([makeManagedItem()])
+      if (method === 'agentPresetEditSource') {
+        return makeEditSource()
+      }
+      if (method === 'updateAgentPresetV2') throw conflict
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await mounted.settle()
+  await openAgentManagement(mounted)
+  await nodesWithProp(mounted.tree(), 'data-manage-edit', 'review-v2')
+    .find(node => node.type === 'button').props.onClick()
+  await mounted.settle()
+  let tree = mounted.tree()
+  assert.match(textOf(tree), /默认提示随预设保存，不再创建或绑定提示场景；新会话使用默认提示，会话内仍可修改。/)
+  await nodeById(tree, 'cdeck-agentpreset-save').props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  const text = textOf(tree)
+  assert.match(text, /保存失败：该预设已被修改/)
+  assert.match(text, /请返回管理列表并重新打开编辑/)
+  assert.match(text, /This preset changed since it was opened; reload it before saving/)
+  assert.ok(nodeById(tree, 'cdeck-agentpreset-save'))
+  assert.equal(mounted.calls.some(call => call.method === 'updateAgentPresetV2'), true)
+})
+
+test('agent management delete preflight shows references and warnings, then refreshes to an empty list', async () => {
+  let items = [makeManagedItem({ liveSessions: 1 })]
+  const mounted = mountAgentPane({
+    call: async (method, payload) => {
+      if (method === 'agentPresetWorkspace') return makePresetWorkspace()
+      if (method === 'agentPresetManagement') return makeManagementResponse(items)
+      if (method === 'agentPresetDeletePreflight') {
+        return {
+          ...items[0],
+          referencedBy: ['other-preset'],
+          warnings: [
+            'This preset is currently used by 1 live session; those sessions keep the old composition until closed.',
+            'Other presets reference this preset: other-preset.',
+          ],
+          canDelete: true,
+        }
+      }
+      if (method === 'deleteAgentPresetV2') {
+        items = []
+        return {
+          presetId: payload.presetId,
+          packageName: 'dsh-context-deck-preset-review-v2',
+          application: 'applied',
+        }
+      }
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await mounted.settle()
+  await openAgentManagement(mounted)
+  await nodesWithProp(mounted.tree(), 'data-manage-delete', 'review-v2')
+    .find(node => node.type === 'button').props.onClick()
+  await mounted.settle()
+  assert.deepEqual(plain(mounted.calls.find(call => call.method === 'agentPresetDeletePreflight').payload), {
+    presetId: 'review-v2',
+  })
+  let tree = mounted.tree()
+  const panel = nodeById(tree, 'cdeck-agentpreset-delete-confirm-panel')
+  assert.ok(panel)
+  let panelText = textOf(panel)
+  assert.match(panelText, /删除生成预设「Review V2」？/)
+  assert.match(panelText, /名称：Review V2 · ID：review-v2/)
+  assert.match(panelText, /活动会话数：1/)
+  assert.match(panelText, /其他预设引用：other-preset/)
+  assert.match(panelText, /This preset is currently used by 1 live session/)
+  assert.match(panelText, /Other presets reference this preset: other-preset./)
+  const confirmButton = nodesWithProp(panel, 'type', 'button')
+    .find(node => node.props.id === 'cdeck-agentpreset-delete-confirm')
+  assert.ok(confirmButton)
+  assert.equal(confirmButton.props.disabled, false)
+  assert.equal(mounted.calls.some(call => call.method === 'deleteAgentPresetV2'), false)
+
+  await confirmButton.props.onClick()
+  await mounted.settle()
+  assert.deepEqual(plain(mounted.calls.find(call => call.method === 'deleteAgentPresetV2').payload), {
+    presetId: 'review-v2',
+  })
+  tree = mounted.tree()
+  const text = textOf(tree)
+  assert.match(text, /已删除生成预设/)
+  assert.match(text, /已删除「review-v2」。/)
+  assert.match(text, /还没有由 Context Deck 生成的 Agent 预设/)
+  assert.equal(managedCard(tree, 'review-v2'), undefined)
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-delete-confirm-panel'), undefined)
+  assert.equal(mounted.calls.filter(call => call.method === 'agentPresetManagement').length, 2)
+})
+
+test('agent management delete blocks when preflight cannot delete and reports restart-required cleanup', async () => {
+  const blocked = mountAgentPane({
+    call: async (method) => {
+      if (method === 'agentPresetWorkspace') return makePresetWorkspace()
+      if (method === 'agentPresetManagement') {
+        return makeManagementResponse([makeManagedItem({
+          presetId: 'default-gen', name: 'Default Generated',
+          packageName: 'dsh-context-deck-preset-default-gen',
+        })])
+      }
+      if (method === 'agentPresetDeletePreflight') {
+        return {
+          ...makeManagedItem({
+            presetId: 'default-gen', name: 'Default Generated',
+            packageName: 'dsh-context-deck-preset-default-gen',
+          }),
+          isDefault: true, canDelete: false, blockedReason: 'default-preset',
+          referencedBy: [], warnings: [],
+        }
+      }
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await blocked.settle()
+  await openAgentManagement(blocked)
+  await nodesWithProp(blocked.tree(), 'data-manage-delete', 'default-gen')
+    .find(node => node.type === 'button').props.onClick()
+  await blocked.settle()
+  let tree = blocked.tree()
+  const blockedPanel = nodeById(tree, 'cdeck-agentpreset-delete-confirm-panel')
+  assert.ok(blockedPanel)
+  const blockedText = textOf(blockedPanel)
+  assert.match(blockedText, /请先在 DSH 的 Agent Preset 设置中更换默认预设/)
+  assert.match(blockedText, /没有其他预设引用它/)
+  assert.equal(nodesWithProp(blockedPanel, 'id', 'cdeck-agentpreset-delete-confirm').length, 0)
+  assert.equal(nodesWithProp(blockedPanel, 'id', 'cdeck-agentpreset-delete-cancel').length, 1)
+  assert.equal(blocked.calls.some(call => call.method === 'deleteAgentPresetV2'), false)
+  await nodeById(blocked.tree(), 'cdeck-agentpreset-delete-cancel').props.onClick()
+  assert.equal(nodeById(blocked.tree(), 'cdeck-agentpreset-delete-confirm-panel'), undefined)
+
+  const restart = mountAgentPane({
+    call: async (method) => {
+      if (method === 'agentPresetWorkspace') return makePresetWorkspace()
+      if (method === 'agentPresetManagement') {
+        return makeManagementResponse([makeManagedItem({
+          presetId: 'restart-gen', name: 'Restart Generated',
+          packageName: 'dsh-context-deck-preset-restart-gen',
+        })])
+      }
+      if (method === 'agentPresetDeletePreflight') {
+        return {
+          ...makeManagedItem({
+            presetId: 'restart-gen', name: 'Restart Generated',
+            packageName: 'dsh-context-deck-preset-restart-gen',
+          }),
+          referencedBy: [], warnings: [], canDelete: true,
+        }
+      }
+      if (method === 'deleteAgentPresetV2') {
+        return {
+          presetId: 'restart-gen',
+          packageName: 'dsh-context-deck-preset-restart-gen',
+          application: 'restart-required',
+          restartReason: 'no-hmr',
+          warnings: ['cleanup warning'],
+        }
+      }
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await restart.settle()
+  await openAgentManagement(restart)
+  await nodesWithProp(restart.tree(), 'data-manage-delete', 'restart-gen')
+    .find(node => node.type === 'button').props.onClick()
+  await restart.settle()
+  tree = restart.tree()
+  await nodeById(tree, 'cdeck-agentpreset-delete-confirm').props.onClick()
+  await restart.settle()
+  tree = restart.tree()
+  const restartText = textOf(tree)
+  assert.match(restartText, /已标记删除，重启后完成清理。/)
+  assert.match(restartText, /预设：restart-gen（dsh-context-deck-preset-restart-gen）/)
+  assert.match(restartText, /cleanup warning/)
+  assert.equal(restart.calls.filter(call => call.method === 'agentPresetManagement').length, 2)
+})
+
+test('agent management reports load errors, retries to an empty state, and exposes busy edit state', async () => {
+  let failLoad = true
+  const mounted = mountAgentPane({
+    call: async (method) => {
+      if (method === 'agentPresetWorkspace') return makePresetWorkspace()
+      if (method === 'agentPresetManagement') {
+        if (failLoad) throw new Error('inventory offline')
+        return makeManagementResponse([], { warnings: ['no generated presets'] })
+      }
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await mounted.settle()
+  await openAgentManagement(mounted)
+  let tree = mounted.tree()
+  let text = textOf(tree)
+  assert.match(text, /加载生成预设列表失败：inventory offline/)
+  assert.doesNotMatch(text, /还没有由 Context Deck 生成的 Agent 预设/)
+  failLoad = false
+  await nodeById(tree, 'cdeck-agentpreset-manage-refresh').props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  text = textOf(tree)
+  assert.match(text, /no generated presets/)
+  assert.match(text, /还没有由 Context Deck 生成的 Agent 预设/)
+  assert.match(text, /内置和第三方预设不在此管理/)
+
+  let releaseEdit
+  const busy = mountAgentPane({
+    call: async (method) => {
+      if (method === 'agentPresetWorkspace') return makePresetWorkspace()
+      if (method === 'agentPresetManagement') return makeManagementResponse([makeManagedItem()])
+      if (method === 'agentPresetEditSource') {
+        await new Promise(resolve => { releaseEdit = resolve })
+        return makeEditSource()
+      }
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await busy.settle()
+  await openAgentManagement(busy)
+  const editButton = nodesWithProp(busy.tree(), 'data-manage-edit', 'review-v2')
+    .find(node => node.type === 'button')
+  const pending = editButton.props.onClick()
+  tree = busy.tree()
+  assert.match(textOf(tree), /正在处理…/)
+  assert.equal(nodesWithProp(tree, 'data-manage-edit', 'review-v2')
+    .find(node => node.type === 'button').props.disabled, true)
+  assert.equal(nodesWithProp(tree, 'data-manage-delete', 'review-v2')
+    .find(node => node.type === 'button').props.disabled, true)
+  assert.ok(releaseEdit)
+  releaseEdit()
+  await pending
+  await busy.settle()
+  assert.ok(nodeById(busy.tree(), 'cdeck-agentpreset-v2-name'))
 })

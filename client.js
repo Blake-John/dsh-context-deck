@@ -274,6 +274,360 @@ window.__ModuleLoader__.load({
       scenarioUpdated: '场景「{name}」已更新为当前配置',
       scenarioRenamed: '场景已重命名为「{name}」',
       scenarioDeleted: '场景「{name}」已删除',
+      scenarioBoundPromptBadge: 'Agent 提示策略 / 绑定 {id}',
+      scenarioBoundCannotDelete: '该提示场景由 Agent 预设绑定，不能单独删除；可在 Agent 预设页或「场景」页更新它的提示内容。',
+      scenarioLoadPromptOnlyHint: '该场景仅包含系统提示策略，加载时只替换系统提示设置，不会改变工具和技能开关。',
+      agentPresetTitle: 'Agent Preset',
+      agentPresetHint: '把当前会话的工具、技能与系统提示设置固化为 DSH 原生 Agent Preset。它会复制来源预设的完整插件组合并安装为新的 profile bundle，不切换当前会话或默认预设。',
+      agentPresetCreate: '创建 Agent Preset…',
+      agentPresetFormTitle: '创建 Agent Preset',
+      agentPresetSource: '来源预设：{name}（{id}）',
+      agentPresetLoading: '正在检查来源预设和当前设置…',
+      agentPresetUnavailableTitle: '暂时无法创建 Agent Preset',
+      agentPresetPreviewFailed: '检查创建条件失败：{message}',
+      agentPresetReasonAgentPresets: '当前运行环境没有可用的 Agent Preset 服务。',
+      agentPresetReasonManager: '当前 profile 没有可用的插件管理器，无法安装生成的 bundle。',
+      agentPresetReasonStore: '无法确定当前 profile 的预设 bundle 存储目录。',
+      agentPresetReasonSessionInactive: '当前会话未激活，请打开会话后重试。',
+      agentPresetReasonNoPreset: '当前会话没有绑定 Agent Preset，无法复制其插件组合。',
+      agentPresetReasonPresetBroken: '当前来源预设激活失败，不能作为快照来源。',
+      agentPresetReasonUnreadable: '无法读取来源预设的插件声明。',
+      agentPresetReasonGeneratedUnreadable: '该来源预设由本功能生成，但它的原始声明文件无法读取。',
+      agentPresetReasonUnsupported: '来源预设已经包含 Context Deck 控制层，无法安全复制。',
+      agentPresetReasonUnknown: '未知原因：{detail}',
+      agentPresetSkillsSkipped: '源会话关闭 {count} 个技能（不固化）',
+      agentPresetPendingHint: '当前有尚未生效的修改，将一并固化。',
+      agentPresetName: '预设名称',
+      agentPresetNamePlaceholder: '例如：代码审查',
+      agentPresetNameRequired: '请填写 Agent Preset 名称',
+      agentPresetDescription: '说明（可选）',
+      agentPresetDescriptionPlaceholder: '描述这个模式适合什么工作',
+      agentPresetDescriptionTooLong: '说明不能超过 400 个字符',
+      agentPresetId: '预设 ID',
+      agentPresetIdPlaceholder: '小写字母、数字和连字符，例如 code-review',
+      agentPresetIdInvalid: '预设 ID 只能包含小写字母、数字和连字符，且以字母或数字开头（最长 48 个字符）',
+      agentPresetIdTaken: '已有使用该 ID 的 Agent Preset',
+      agentPresetIncludeSkills: '同时固化技能开关',
+      agentPresetIncludeSkillsHint: '默认不固化。勾选后，当前会话关闭的技能也会在新预设中保持关闭。',
+      agentPresetWarningInstall: '确认后会生成并安装一个新的 profile bundle，可能运行包管理器并修改 profile 依赖；它会对整个 profile 生效。',
+      agentPresetWarningComposition: '会原样复制来源预设的完整插件声明（包括配置和条件表达式）。这不是脱敏导出，未来对来源预设的修改也不会同步到新预设。',
+      agentPresetWarningUse: '当前会话不会自动切换。已开始的预设会话不能改选；请在新会话的模式选择器中使用新预设。',
+      agentPresetWarningTitle: '请注意',
+      agentPresetSubmit: '生成并安装',
+      agentPresetCreated: 'Agent Preset 已创建',
+      agentPresetInstalled: '已安装「{name}」（{id}）。请在新会话的模式选择器中选择它；当前会话和默认预设均未改变。',
+      agentPresetRestart: '已安装「{name}」（{id}），但需要重启 DSH 后才会出现在模式选择器中。',
+      agentPresetRefreshHint: '如果模式选择器中暂时没有出现，请刷新页面。',
+      agentPresetWarnings: '安装器提示：{warnings}',
+      agentPresetClose: '完成',
+      tabAgent: 'Agent 预设',
+      agentPaneTitle: 'Agent 预设创建器',
+      agentPaneHint: '从空白、当前会话或现有预设创建完整的 Agent 预设：编辑功能组合、默认启用的工具与技能、默认系统提示，并安装为 profile bundle。',
+      agentPaneLoading: '正在加载 Agent 预设工作区…',
+      agentPaneLoadFailed: '加载 Agent 预设工作区失败：{message}',
+      agentPaneUnavailable: '暂时无法使用 Agent 预设创建器',
+      agentInstallUnavailable: '当前环境没有可用的插件管理器，无法直接安装 bundle；你仍可编辑草稿，但安装按钮已禁用。',
+      agentSourceSectionTitle: '选择来源',
+      agentSourceSectionHint: '空白创建，或从当前会话 / 现有预设复制一份完整的插件组合。',
+      agentSourceBlank: '空白创建',
+      agentSourceSession: '从当前会话复制',
+      agentSourcePresetSelect: '从现有预设复制',
+      agentSourcePresetPlaceholder: '选择要复制的预设…',
+      agentSourcePresetCopy: '复制所选预设',
+      agentSourcePresetBroken: '（损坏，无法复制）',
+      agentSourceSessionUnavailable: '当前会话不可用，无法复制：{message}',
+      agentSourceBusy: '正在准备草稿…',
+      agentSourceChosen: '已加载来源草稿',
+      agentSourceCurrent: '当前来源：{source}',
+      agentSourceKindBlank: '空白',
+      agentSourceKindSession: '当前会话',
+      agentSourceKindPreset: '预设 {id}',
+      agentSourceDiscard: '放弃并重新选择来源',
+      agentSourceWarnings: '来源提示',
+      agentPromptSourceLabel: '提示来源：{source}',
+      agentPromptSourceEmpty: '空白',
+      agentPromptSourceLinked: '已绑定的提示场景',
+      agentPromptSourceMissing: '已绑定的提示场景缺失',
+      agentPromptSourceLegacy: '旧版快照',
+      agentPromptSourceSession: '当前会话',
+      agentPromptSourceScenario: '已加载场景',
+      agentPromptSourcePresetDefault: '已保存为预设默认提示',
+      agentPromptSourceUnknown: '未知',
+      agentPromptOrderOn: '已启用自定义顺序',
+      agentPromptOrderOff: '未启用自定义顺序',
+      agentBasicSectionTitle: '基本信息',
+      agentPresetNameTooLong: '预设名称不能超过 80 个字符',
+      agentFeaturesSectionTitle: '功能与插件组合',
+      agentFeaturesSectionHint: '按功能卡片编辑已知的插件配置；未识别的插件行会原样保留，可在高级 YAML 中编辑。',
+      agentCategoryAddFeature: '添加功能',
+      agentCategoryAddPlaceholder: '选择要添加的功能…',
+      agentCategoryAddButton: '添加',
+      agentFeatureAddOne: '添加一个',
+      agentFeatureAdded: '已添加功能：{name}',
+      agentFeatureRemoved: '已移除功能：{name}',
+      agentFeatureRemove: '移除',
+      agentFeatureRemoveNamed: '移除 {name}',
+      agentFeatureProvidedTools: '提供的工具：{tools}',
+      agentFeatureNoFields: '该功能没有可编辑字段。',
+      agentFeatureExprReadonly: '由表达式提供，请用高级编辑',
+      agentFeaturePresetInherit: '继承父级（未指定）',
+      agentFeaturePresetUnknown: '当前值不在列表',
+      agentFeaturePresetThisDraft: '当前草稿',
+      agentFeaturePresetChecklistEmpty: '没有可选的预设。',
+      agentWhitelistSectionTitle: '默认启用的工具与技能',
+      agentWhitelistHint: '这里只决定新会话默认启用哪些工具与技能；会话内仍可在 Context Deck 中关闭或重新开启，加载场景也不会受此永久限制。',
+      agentToolsAllowlist: '默认启用的工具',
+      agentSkillsAllowlist: '默认启用的技能',
+      agentAllowedCount: '默认启用 {count} 个',
+      agentToolSearchPlaceholder: '搜索工具…',
+      agentSkillSearchPlaceholder: '搜索技能…',
+      agentAddToolPlaceholder: '输入工具名并添加',
+      agentAddSkillPlaceholder: '输入技能名并添加',
+      agentAddTool: '添加工具',
+      agentAddSkill: '添加技能',
+      agentAllowEmpty: '没有匹配的选项。',
+      agentScenarioSectionTitle: '从已有场景加载',
+      agentScenarioSectionHint: '选择已保存场景，把它的工具、技能和提示导入为当前预设草稿的默认设置；不会绑定该场景，之后修改或删除场景不影响预设。',
+      agentScenarioSelectPlaceholder: '选择场景…',
+      agentScenarioBound: '绑定预设 {id}',
+      agentScenarioKindPrompt: '仅提示',
+      agentScenarioApplyTools: '应用工具',
+      agentScenarioApplySkills: '应用技能',
+      agentScenarioApplyPrompt: '应用提示',
+      agentScenarioApplyAll: '全部应用',
+      agentScenarioApplied: '已把场景「{name}」的工具、技能和提示导入为预设默认设置',
+      agentAssetsSectionTitle: '素材库',
+      agentToolPresetsTitle: '工具预设',
+      agentSkillPresetsTitle: '技能预设',
+      agentAssetSelectPlaceholder: '选择预设…',
+      agentAssetReplace: '替换',
+      agentAssetAppend: '追加',
+      agentAssetDelete: '删除',
+      agentAssetConfirmDelete: '确认删除',
+      agentAssetNamePlaceholder: '新预设名称',
+      agentSaveToolPreset: '保存当前名单为工具预设',
+      agentSaveSkillPreset: '保存当前名单为技能预设',
+      agentAssetNameRequired: '请填写预设名称',
+      agentAssetApplied: '已应用预设「{name}」',
+      agentToolPresetSaved: '工具预设「{name}」已保存',
+      agentSkillPresetSaved: '技能预设「{name}」已保存',
+      agentAssetDeleted: '已删除预设',
+      agentPromptPresetsTitle: '提示预设',
+      agentPromptPresetSelectPlaceholder: '选择提示预设…',
+      agentPromptPresetLoad: '载入提示',
+      agentPromptPresetNamePlaceholder: '新提示预设名称',
+      agentSavePromptPreset: '保存当前提示为提示预设',
+      agentPromptPresetSaved: '提示预设「{name}」已保存',
+      agentPromptPresetLoaded: '已载入提示预设',
+      agentPromptSectionTitle: '系统提示策略',
+      agentPromptPolicyHint: '逐区段编辑请到现有「系统提示」页调整当前会话，再回来点击“使用当前会话提示”捕获。保存预设时这些内容会作为预设默认提示保存；不再创建绑定提示场景，新会话使用默认提示，会话内仍可修改。',
+      agentUseCurrentPrompt: '使用当前会话提示',
+      agentClearPrompt: '清空提示策略',
+      agentPromptCaptured: '已捕获当前会话提示',
+      agentPromptCleared: '已清空提示策略',
+      agentLoadScenarioPrompt: '载入所选场景的提示',
+      agentPromptScenarioPlaceholder: '选择场景以载入提示…',
+      agentYamlSectionTitle: '高级 YAML',
+      agentYamlHint: '直接编辑插件组合 YAML。后端会拒绝 dsh-context-deck/preset 控制行和重复 id；重新序列化可能重排格式，这是预期行为。',
+      agentYamlOpen: '打开高级 YAML',
+      agentYamlHide: '收起高级 YAML',
+      agentYamlLoading: '正在生成 YAML…',
+      agentYamlApply: '应用',
+      agentYamlApplied: '已应用高级 YAML 修改',
+      agentYamlInvalid: 'YAML 解析返回了无效结果',
+      agentYamlParseFailed: '解析 YAML 失败：{message}',
+      agentYamlSerializeFailed: '生成 YAML 失败：{message}',
+      agentSaveSectionTitle: '创建并安装',
+      agentSaveHint: '会生成并安装一个新的 profile bundle，可能运行包管理器并修改 profile 依赖；它对整个 profile 生效。',
+      agentSaveSubmit: '创建并安装 Agent 预设',
+      agentSaveSuccess: 'Agent 预设已创建',
+      agentSaveApplied: '已创建「{name}」（{id}）。安装包：{packageName}；默认设置：{defaultToolCount} 个工具、{defaultSkillCount} 个技能及系统提示已随预设保存。当前会话未切换，请在新会话的模式选择器中选择该预设。',
+      agentSaveRestart: '已创建「{name}」（{id}）。安装包：{packageName}；默认设置：{defaultToolCount} 个工具、{defaultSkillCount} 个技能及系统提示已随预设保存。需要重启 DSH 后才会出现在模式选择器中；当前会话未切换。',
+      agentSaveAgain: '新建另一个',
+      agentViewCreate: '新建预设',
+      agentViewManage: '管理预设',
+      agentManageHint: '这里只列出由 Context Deck 生成的 Agent 预设；内置和第三方预设不会出现在这里，仍可在“新建预设”中复制它们。',
+      agentManageLoading: '正在加载生成的预设…',
+      agentManageLoadFailed: '加载生成预设列表失败：{message}',
+      agentManageWarnings: '管理提示',
+      agentManageEmptyTitle: '还没有由 Context Deck 生成的 Agent 预设',
+      agentManageEmptyHint: '在“新建预设”中创建一个，或从现有预设复制。内置和第三方预设不在此管理。',
+      agentManageBusy: '正在处理…',
+      agentManageEditLoadFailed: '加载编辑草稿失败：{message}',
+      agentManageIdLine: 'ID：{id}',
+      agentManageDefaultBadge: '默认预设',
+      agentManageLegacyBadge: '旧版（只读）',
+      agentManageHealthOk: '健康',
+      agentManageHealthBroken: '损坏',
+      agentManageHealthUnavailable: '不可用',
+      agentManageHealthPendingUpdate: '待重启更新',
+      agentManageHealthPendingDelete: '待删除',
+      agentManageHealthUnknown: '状态未知',
+      agentManageLiveSessions: '活动会话 {count} 个',
+      agentManageDefaults: '默认设置：{tools} 个工具 · {skills} 个技能 · 提示随预设保存',
+      agentManageBrokenReason: '损坏原因：{message}',
+      agentManagePendingError: '上次处理失败：{message}',
+      agentManageEdit: '编辑',
+      agentManageDelete: '删除',
+      agentManageReadonlyLegacy: '旧版生成预设为只读，不能编辑；可以复制为新的 V2 预设，或直接删除。',
+      agentManageEditPendingDelete: '该预设正在等待重启完成删除，不能编辑。',
+      agentManageEditUnavailable: '该预设当前不在可用预设列表中，无法编辑。',
+      agentManageEditNoManager: '当前环境的插件管理器不可用，无法编辑生成的预设。',
+      agentManageEditBlocked: '该预设当前不可编辑。',
+      agentManageDeleteDefault: '这是当前默认预设，不能删除；请先在 DSH 的 Agent Preset 设置中更换默认预设。',
+      agentManageDeletePending: '该预设已在待删除队列中，将在重启后完成清理。',
+      agentManageDeleteNoManager: '当前环境没有可用的插件管理器，无法删除生成的预设。',
+      agentManageDeleteBlocked: '该预设当前不可删除。',
+      agentManageEditTitle: '编辑预设',
+      agentManageEditHint: '正在编辑由 Context Deck 生成的预设「{name}」（{id}）。',
+      agentManageEditChip: '编辑：{id}',
+      agentManagePackageName: '安装包名',
+      agentManageCancelEdit: '取消编辑并返回管理',
+      agentManageSaveSectionTitle: '保存修改',
+      agentManageSaveHint: '保存会就地更新该生成预设及其默认设置；已有活动会话保持旧配置，直到重启或新会话。',
+      agentManageSaveSubmit: '保存预设修改',
+      agentManageSavedTitle: '预设修改已保存',
+      agentManageSavedRestartTitle: '已保存，重启后生效',
+      agentManageSavedApplied: '已更新「{name}」（{id}）。安装包：{packageName}；默认设置：{defaultToolCount} 个工具、{defaultSkillCount} 个技能及系统提示已随预设保存。',
+      agentManageSavedRestart: '已保存对「{name}」（{id}）的修改，需要重启 DSH 后生效。',
+      agentManageSavedInUse: '已保存对「{name}」（{id}）的修改，需要重启 DSH 后生效。当前使用该预设的活动会话保持旧配置；新会话或重启后使用新配置。',
+      agentManageConflict: '保存失败：该预设已被修改（{message}）。请返回管理列表并重新打开编辑。',
+      agentManageBack: '返回管理列表',
+      agentManageEditPromptDefault: '默认提示随预设保存，不再创建或绑定提示场景；新会话使用默认提示，会话内仍可修改。',
+      agentManageEditLiveHint: '当前有 {count} 个活动会话正在使用该预设；保存后需重启生效，活动会话保持旧配置。',
+      agentManageDeleteConfirmTitle: '删除生成预设「{name}」？',
+      agentManageDeleteConfirmName: '名称：{name} · ID：{id}',
+      agentManageDeleteConfirmSessions: '活动会话数：{count}',
+      agentManageReferencedBy: '其他预设引用：{ids}',
+      agentManageNoReferences: '没有其他预设引用它。',
+      agentManageDeleteConfirm: '确认删除',
+      agentManageDeleteConfirmWarn: '删除会移除该生成预设及其默认设置；正在使用它的会话保持旧配置直到关闭。',
+      agentManageDeleteAppliedTitle: '已删除生成预设',
+      agentManageDeleteApplied: '已删除「{id}」。',
+      agentManageDeleteRestartTitle: '已标记删除',
+      agentManageDeleteRestart: '已标记删除，重启后完成清理。',
+      agentManageDeleteRestartDetail: '预设：{id}（{packageName}）',
+      agentCategoryIdentity: '身份与提示',
+      agentCategoryTools: '工具',
+      agentCategorySkills: '技能',
+      agentCategoryContext: '上下文',
+      agentCategoryPlanning: '规划与压缩',
+      agentCategoryDelegation: '委派与工作流',
+      agentCategoryInteraction: '交互',
+      agentFeaturePersonaTitle: '角色设定',
+      agentFeaturePersonaDesc: '设置系统提示的角色前缀与后缀，并可选择其他提示选项。',
+      agentFeatureProgressTitle: '进度更新',
+      agentFeatureProgressDesc: '在长任务执行过程中向模型提供进度提示。',
+      agentFeatureInstructionsTitle: 'Agent 指令文件',
+      agentFeatureInstructionsDesc: '读取工作区中的指令文件并注入上下文。',
+      agentFeatureTimeTitle: '时间上下文',
+      agentFeatureTimeDesc: '向模型提供当前时间与时区信息。',
+      agentFeatureWorkingDirTitle: '工作目录上下文',
+      agentFeatureWorkingDirDesc: '向模型提供当前工作目录信息。',
+      agentFeatureLatestReminderTitle: '最新提醒',
+      agentFeatureLatestReminderDesc: '在上下文中注入最近的提醒信息。',
+      agentFeatureNativeRegistryTitle: '原生工具注册表',
+      agentFeatureNativeRegistryDesc: '内置工具注册表，负责暴露原生注册的工具。',
+      agentFeaturePtcRegistryTitle: 'PTC 工具注册表',
+      agentFeaturePtcRegistryDesc: '以程序化工具调用（PTC）方式暴露工具。',
+      agentFeatureBashTitle: 'Bash 工具',
+      agentFeatureBashDesc: '在 shell 中执行命令的 bash 工具。',
+      agentFeaturePwshTitle: 'PowerShell 工具',
+      agentFeaturePwshDesc: '通过 PowerShell 执行命令的工具。',
+      agentFeatureFsTitle: '文件系统工具',
+      agentFeatureFsDesc: '读取、写入、编辑文件与应用补丁的工具。',
+      agentFeatureFsSearchTitle: '文件搜索工具',
+      agentFeatureFsSearchDesc: '在项目中搜索文件名与内容（glob / grep）。',
+      agentFeatureJobsTitle: '后台任务工具',
+      agentFeatureJobsDesc: '查看、等待与取消后台任务。',
+      agentFeatureScheduleTitle: '定时任务工具',
+      agentFeatureScheduleDesc: '创建与管理定时任务。',
+      agentFeatureGoalTitle: '目标工具',
+      agentFeatureGoalDesc: '读取、创建与更新会话目标。',
+      agentFeatureCommandGoalTitle: '目标命令',
+      agentFeatureCommandGoalDesc: '通过斜杠命令管理会话目标。',
+      agentFeatureTodoTitle: '待办工具',
+      agentFeatureTodoDesc: '维护任务清单的工具。',
+      agentFeatureWebTitle: '网络工具',
+      agentFeatureWebDesc: '搜索与抓取网页内容。',
+      agentFeatureAskUserTitle: '向用户提问',
+      agentFeatureAskUserDesc: '让模型向用户提出澄清问题。',
+      agentFeatureCordisTitle: 'Cordis 检查工具',
+      agentFeatureCordisDesc: '检查运行时的 Cordis 服务与方法。',
+      agentFeaturePresentTitle: '文件展示工具',
+      agentFeaturePresentDesc: '向用户展示生成的交付文件。',
+      agentFeatureDocumentTitle: '文档工具',
+      agentFeatureDocumentDesc: '读取与处理文档内容。',
+      agentFeaturePluginManagerTitle: '插件管理工具',
+      agentFeaturePluginManagerDesc: '在会话中列出、启停与安装插件。',
+      agentFeaturePluginMarketTitle: '插件市场工具',
+      agentFeaturePluginMarketDesc: '浏览与安装插件市场中的插件。',
+      agentFeatureSkillFilesystemTitle: '文件系统技能',
+      agentFeatureSkillFilesystemDesc: '从文件系统目录发现技能。',
+      agentFeatureSkillToolTitle: '技能工具',
+      agentFeatureSkillToolDesc: '允许模型加载并调用技能。',
+      agentFeaturePlanModeTitle: '计划模式',
+      agentFeaturePlanModeDesc: '让模型先制定计划再执行。',
+      agentFeatureCompactionTitle: '上下文压缩',
+      agentFeatureCompactionDesc: '在上下文过长时压缩历史。',
+      agentFeatureCompactCommandTitle: '压缩命令',
+      agentFeatureCompactCommandDesc: '通过斜杠命令手动触发上下文压缩。',
+      agentFeaturePrunerTitle: '工具结果裁剪',
+      agentFeaturePrunerDesc: '裁剪过长的工具输出以节省上下文。',
+      agentFeatureSubagentControlTitle: '子代理控制',
+      agentFeatureSubagentControlDesc: '向子代理发送消息、等待结果并查看代理树。',
+      agentFeatureSubagentTitle: '子代理',
+      agentFeatureSubagentDesc: '把任务委派给独立的子代理；可配置子代理使用的预设。',
+      agentFeatureSubagentForkTitle: '分叉子代理',
+      agentFeatureSubagentForkDesc: '从当前对话上下文分叉出一个子代理。',
+      agentFeatureWorkflowPtcTitle: 'PTC 工作流引擎',
+      agentFeatureWorkflowPtcDesc: '运行由脚本编排的多代理工作流。',
+      agentFeatureWorkflowToolTitle: '工作流工具',
+      agentFeatureWorkflowToolDesc: '让模型启动脚本化工作流。',
+      agentField_prefix: '前缀',
+      agentField_suffix: '后缀',
+      agentField_complete: '完整提示',
+      agentField_includeRuntimeContext: '运行时上下文',
+      agentField_maxBytes: '最大字节数',
+      agentField_timeZone: '时区',
+      agentField_refreshIntervalMs: '刷新间隔（毫秒）',
+      agentField_enableRunInBackground: '允许后台运行',
+      agentField_promoteOnTimeout: '超时后转后台',
+      agentField_read: '读取',
+      agentField_readImage: '读取图片',
+      agentField_write: '写入',
+      agentField_edit: '编辑',
+      agentField_applyPatch: '应用补丁',
+      agentField_sampleOverCapGlobResults: '超限采样 glob 结果',
+      agentField_globMaxResults: 'glob 最大结果数',
+      agentField_grepMaxMatches: 'grep 最大匹配数',
+      agentField_timeoutMs: '超时（毫秒）',
+      agentField_waitTimeoutMs: '等待超时（毫秒）',
+      agentField_maxWaitTimeoutMs: '最长等待超时（毫秒）',
+      agentField_maxConsecutiveWakes: '最大连续唤醒',
+      agentField_allowParallelInProgress: '允许多个进行中任务',
+      agentField_search: '搜索',
+      agentField_fetch: '抓取',
+      agentField_searchMaxResults: '搜索最大结果数',
+      agentField_searchTimeoutMs: '搜索超时（毫秒）',
+      agentField_fetchTimeoutMs: '抓取超时（毫秒）',
+      agentField_fetchMaxOutputChars: '抓取最大输出字符数',
+      agentField_mode: '模式',
+      agentField_timeout: '超时',
+      agentField_includeDefaultRoots: '包含默认根目录',
+      agentField_customSkillDirs: '自定义技能目录',
+      agentField_section: '区段',
+      agentField_thresholdChars: '阈值字符数',
+      agentField_headChars: '头部字符数',
+      agentField_tailChars: '尾部字符数',
+      agentField_interrupt: '允许中断',
+      agentField_provider: '提供方',
+      agentField_toolName: '工具名',
+      agentField_agentPreset: '子代理预设',
+      agentField_allowedAgentPresets: '允许的子代理预设',
+      agentField_modelSelection: '模型选择',
+      agentField_modelDiscovery: '模型发现',
+      agentField_maxDepth: '最大深度',
       orderTitle: '注入顺序',
       orderModeNative: 'DSH 原生顺序',
       orderModeCustom: '自定义顺序',
@@ -569,6 +923,361 @@ window.__ModuleLoader__.load({
       scenarioUpdated: 'Scenario "{name}" updated from the current settings',
       scenarioRenamed: 'Scenario renamed to "{name}"',
       scenarioDeleted: 'Scenario "{name}" deleted',
+      scenarioBoundPromptBadge: 'Agent prompt policy / bound to {id}',
+      scenarioBoundCannotDelete: 'This prompt scenario is bound to an Agent Preset and cannot be deleted independently. Update its prompt from the Agent Presets tab or the Scenarios tab.',
+      scenarioLoadPromptOnlyHint: 'This scenario only contains a system prompt policy; loading it replaces the system prompt settings without changing tool or skill switches.',
+      agentPresetTitle: 'Agent Preset',
+      agentPresetHint: 'Turn the current session’s tool, skill, and system-prompt controls into a native DSH Agent Preset. It copies the source preset’s complete plugin composition and installs a new profile bundle without switching the current session or default preset.',
+      agentPresetCreate: 'Create Agent Preset…',
+      agentPresetFormTitle: 'Create Agent Preset',
+      agentPresetSource: 'Source preset: {name} ({id})',
+      agentPresetLoading: 'Checking the source preset and current settings…',
+      agentPresetUnavailableTitle: 'Agent Preset creation is unavailable',
+      agentPresetPreviewFailed: 'Could not check creation prerequisites: {message}',
+      agentPresetReasonAgentPresets: 'The Agent Preset service is unavailable in this runtime.',
+      agentPresetReasonManager: 'No profile plugin manager is available to install the generated bundle.',
+      agentPresetReasonStore: 'The preset bundle storage directory for this profile could not be determined.',
+      agentPresetReasonSessionInactive: 'This session is not active. Open it and try again.',
+      agentPresetReasonNoPreset: 'This session is not composed under an Agent Preset, so its plugin composition cannot be copied.',
+      agentPresetReasonPresetBroken: 'The source preset failed activation and cannot be snapshotted.',
+      agentPresetReasonUnreadable: 'The source preset’s plugin declaration could not be read.',
+      agentPresetReasonGeneratedUnreadable: 'This source preset was generated by this feature, but its saved base declaration cannot be read.',
+      agentPresetReasonUnsupported: 'The source preset already contains a Context Deck control layer and cannot be copied safely.',
+      agentPresetReasonUnknown: 'Unknown reason: {detail}',
+      agentPresetSkillsSkipped: 'Source skills off: {count} (not saved)',
+      agentPresetPendingHint: 'Pending changes will be included in the snapshot.',
+      agentPresetName: 'Preset name',
+      agentPresetNamePlaceholder: 'e.g. Code review',
+      agentPresetNameRequired: 'Enter an Agent Preset name',
+      agentPresetDescription: 'Description (optional)',
+      agentPresetDescriptionPlaceholder: 'Describe what this mode is for',
+      agentPresetDescriptionTooLong: 'Description must be at most 400 characters',
+      agentPresetId: 'Preset ID',
+      agentPresetIdPlaceholder: 'lowercase letters, digits, and hyphens, e.g. code-review',
+      agentPresetIdInvalid: 'Preset ID must contain only lowercase letters, digits, and hyphens, start with a letter or digit, and be at most 48 characters',
+      agentPresetIdTaken: 'An Agent Preset with this ID already exists',
+      agentPresetIdTaken: 'An Agent Preset with this ID already exists',
+      agentPresetIncludeSkills: 'Also fix skill switches',
+      agentPresetIncludeSkillsHint: 'Off by default. When checked, skills disabled in this session stay disabled in the new preset.',
+      agentPresetWarningInstall: 'Confirming generates and installs a new profile bundle. It may run the package manager and modify profile dependencies, and it affects the entire profile.',
+      agentPresetWarningComposition: 'The source preset’s complete plugin declaration is copied verbatim, including config values and conditional expressions. This is not a redacted export, and future changes to the source preset will not be synced.',
+      agentPresetWarningUse: 'The current session will not switch automatically. A started preset session cannot change presets; select the new preset in a new session’s mode selector.',
+      agentPresetWarningTitle: 'Before you continue',
+      agentPresetSubmit: 'Generate and install',
+      agentPresetCreated: 'Agent Preset created',
+      agentPresetInstalled: 'Installed “{name}” ({id}). Select it in a new session’s mode selector; the current session and default preset are unchanged.',
+      agentPresetRestart: 'Installed “{name}” ({id}). Restart DSH before it appears in the mode selector.',
+      agentPresetRefreshHint: 'If it does not appear in the mode selector yet, refresh the page.',
+      agentPresetWarnings: 'Installer notice: {warnings}',
+      agentPresetClose: 'Done',
+      tabAgent: 'Agent Presets',
+      agentPaneTitle: 'Agent Preset builder',
+      agentPaneHint: 'Create a complete Agent Preset from a blank draft, the current session, or an existing preset: edit the feature composition, default enabled tools and skills, and the default system prompt, then install it as a profile bundle.',
+      agentPaneLoading: 'Loading the Agent Preset workspace…',
+      agentPaneLoadFailed: 'Could not load the Agent Preset workspace: {message}',
+      agentPaneUnavailable: 'The Agent Preset builder is unavailable',
+      agentInstallUnavailable: 'No profile plugin manager is available, so generated bundles cannot be installed here. You can still edit the draft, but the install action is disabled.',
+      agentSourceSectionTitle: 'Choose a source',
+      agentSourceSectionHint: 'Start from a blank draft, or copy the complete plugin composition from the current session or an existing preset.',
+      agentSourceBlank: 'Start blank',
+      agentSourceSession: 'Copy current session',
+      agentSourcePresetSelect: 'Copy an existing preset',
+      agentSourcePresetPlaceholder: 'Choose a preset to copy…',
+      agentSourcePresetCopy: 'Copy selected preset',
+      agentSourcePresetBroken: '(broken, cannot copy)',
+      agentSourceSessionUnavailable: 'The current session is unavailable, so it cannot be copied: {message}',
+      agentSourceBusy: 'Preparing the draft…',
+      agentSourceChosen: 'Source draft loaded',
+      agentSourceCurrent: 'Source: {source}',
+      agentSourceKindBlank: 'Blank',
+      agentSourceKindSession: 'Current session',
+      agentSourceKindPreset: 'Preset {id}',
+      agentSourceDiscard: 'Discard and choose another source',
+      agentSourceWarnings: 'Source notices',
+      agentPromptSourceLabel: 'Prompt source: {source}',
+      agentPromptSourceEmpty: 'Empty',
+      agentPromptSourceLinked: 'Linked prompt scenario',
+      agentPromptSourceMissing: 'Linked prompt scenario missing',
+      agentPromptSourceLegacy: 'Legacy snapshot',
+      agentPromptSourceSession: 'Current session',
+      agentPromptSourceScenario: 'Loaded scenario',
+      agentPromptSourcePresetDefault: 'Saved as preset default prompt',
+      agentPromptSourceUnknown: 'Unknown',
+      agentPromptOrderOn: 'Custom order enabled',
+      agentPromptOrderOff: 'Custom order off',
+      agentBasicSectionTitle: 'Basic information',
+      agentPresetNameTooLong: 'Preset name must be at most 80 characters',
+      agentFeaturesSectionTitle: 'Features and plugin composition',
+      agentFeaturesSectionHint: 'Edit known plugin configuration through feature cards. Unrecognized rows are kept untouched and can be edited in the advanced YAML editor.',
+      agentCategoryAddFeature: 'Add feature',
+      agentCategoryAddPlaceholder: 'Choose a feature to add…',
+      agentCategoryAddButton: 'Add',
+      agentFeatureAddOne: 'Add another',
+      agentFeatureAdded: 'Added feature: {name}',
+      agentFeatureRemoved: 'Removed feature: {name}',
+      agentFeatureRemove: 'Remove',
+      agentFeatureRemoveNamed: 'Remove {name}',
+      agentFeatureProvidedTools: 'Tools provided: {tools}',
+      agentFeatureNoFields: 'This feature has no editable fields.',
+      agentFeatureExprReadonly: 'Provided by an expression; edit it in advanced YAML',
+      agentFeaturePresetInherit: 'Inherit from parent (unspecified)',
+      agentFeaturePresetUnknown: 'current value not in list',
+      agentFeaturePresetThisDraft: 'current draft',
+      agentFeaturePresetChecklistEmpty: 'No presets available.',
+      agentWhitelistSectionTitle: 'Default enabled tools and skills',
+      agentWhitelistHint: 'This only decides which tools and skills are enabled by default in new sessions; within a session the Context Deck can still turn them off or back on, and loading a scenario is not permanently restricted by it.',
+      agentToolsAllowlist: 'Default enabled tools',
+      agentSkillsAllowlist: 'Default enabled skills',
+      agentAllowedCount: '{count} enabled by default',
+      agentToolSearchPlaceholder: 'Search tools…',
+      agentSkillSearchPlaceholder: 'Search skills…',
+      agentAddToolPlaceholder: 'Type a tool name to add',
+      agentAddSkillPlaceholder: 'Type a skill name to add',
+      agentAddTool: 'Add tool',
+      agentAddSkill: 'Add skill',
+      agentAllowEmpty: 'No matching options.',
+      agentScenarioSectionTitle: 'Load from a saved scenario',
+      agentScenarioSectionHint: 'Choose a saved scenario to import its tools, skills, and prompt as this draft’s preset defaults; the scenario is not bound, and later scenario edits or deletion do not affect the preset.',
+      agentScenarioSelectPlaceholder: 'Choose a scenario…',
+      agentScenarioBound: 'bound preset {id}',
+      agentScenarioKindPrompt: 'prompt only',
+      agentScenarioApplyTools: 'Apply tools',
+      agentScenarioApplySkills: 'Apply skills',
+      agentScenarioApplyPrompt: 'Apply prompt',
+      agentScenarioApplyAll: 'Apply all',
+      agentScenarioApplied: 'Imported the tools, skills, and prompt of scenario "{name}" as preset defaults',
+      agentAssetsSectionTitle: 'Library',
+      agentToolPresetsTitle: 'Tool presets',
+      agentSkillPresetsTitle: 'Skill presets',
+      agentAssetSelectPlaceholder: 'Choose a preset…',
+      agentAssetReplace: 'Replace',
+      agentAssetAppend: 'Append',
+      agentAssetDelete: 'Delete',
+      agentAssetConfirmDelete: 'Confirm delete',
+      agentAssetNamePlaceholder: 'New preset name',
+      agentSaveToolPreset: 'Save current list as tool preset',
+      agentSaveSkillPreset: 'Save current list as skill preset',
+      agentAssetNameRequired: 'Enter a preset name',
+      agentAssetApplied: 'Applied preset "{name}"',
+      agentToolPresetSaved: 'Tool preset "{name}" saved',
+      agentSkillPresetSaved: 'Skill preset "{name}" saved',
+      agentAssetDeleted: 'Preset deleted',
+      agentPromptPresetsTitle: 'Prompt presets',
+      agentPromptPresetSelectPlaceholder: 'Choose a prompt preset…',
+      agentPromptPresetLoad: 'Load prompt',
+      agentPromptPresetNamePlaceholder: 'New prompt preset name',
+      agentSavePromptPreset: 'Save current prompt as prompt preset',
+      agentPromptPresetSaved: 'Prompt preset "{name}" saved',
+      agentPromptPresetLoaded: 'Prompt preset loaded',
+      agentPromptSectionTitle: 'System prompt policy',
+      agentPromptPolicyHint: 'Edit sections in the existing System Prompt tab for the current session, then come back and capture them with "Use current session prompt". Saving the preset stores this content as the preset default prompt; no bound prompt scenario is created, new sessions use the default prompt, and sessions can still modify it.',
+      agentUseCurrentPrompt: 'Use current session prompt',
+      agentClearPrompt: 'Clear prompt policy',
+      agentPromptCaptured: 'Captured the current session prompt',
+      agentPromptCleared: 'Prompt policy cleared',
+      agentLoadScenarioPrompt: 'Load the selected scenario prompt',
+      agentPromptScenarioPlaceholder: 'Choose a scenario to load prompt…',
+      agentYamlSectionTitle: 'Advanced YAML',
+      agentYamlHint: 'Edit the plugin composition YAML directly. The backend rejects dsh-context-deck/preset control rows and duplicate ids; re-serialization may reorder formatting, which is expected.',
+      agentYamlOpen: 'Open advanced YAML',
+      agentYamlHide: 'Hide advanced YAML',
+      agentYamlLoading: 'Generating YAML…',
+      agentYamlApply: 'Apply',
+      agentYamlApplied: 'Applied the advanced YAML changes',
+      agentYamlInvalid: 'YAML parsing returned an invalid result',
+      agentYamlParseFailed: 'Could not parse YAML: {message}',
+      agentYamlSerializeFailed: 'Could not generate YAML: {message}',
+      agentSaveSectionTitle: 'Create and install',
+      agentSaveHint: 'Generates and installs a new profile bundle. It may run the package manager and modify profile dependencies, and it affects the entire profile.',
+      agentSaveSubmit: 'Create and install Agent Preset',
+      agentSaveSuccess: 'Agent Preset created',
+      agentSaveApplied: 'Created "{name}" ({id}). Package: {packageName}; defaults saved with the preset: {defaultToolCount} tools, {defaultSkillCount} skills, and the system prompt. The current session was not switched; select the preset in a new session’s mode selector.',
+      agentSaveRestart: 'Created "{name}" ({id}). Package: {packageName}; defaults saved with the preset: {defaultToolCount} tools, {defaultSkillCount} skills, and the system prompt. Restart DSH before it appears in the mode selector; the current session was not switched.',
+      agentSaveAgain: 'Create another',
+      agentViewCreate: 'New preset',
+      agentViewManage: 'Manage presets',
+      agentManageHint: 'Only Agent Presets generated by Context Deck are listed here. Built-in and third-party presets are not managed here and can still be copied from New preset.',
+      agentManageLoading: 'Loading generated presets…',
+      agentManageLoadFailed: 'Could not load generated presets: {message}',
+      agentManageWarnings: 'Management notices',
+      agentManageEmptyTitle: 'No Context Deck generated Agent Presets yet',
+      agentManageEmptyHint: 'Create one from New preset, or copy an existing preset. Built-in and third-party presets are not managed here.',
+      agentManageBusy: 'Working…',
+      agentManageEditLoadFailed: 'Could not load the edit draft: {message}',
+      agentManageIdLine: 'ID: {id}',
+      agentManageDefaultBadge: 'Default preset',
+      agentManageLegacyBadge: 'Legacy (read-only)',
+      agentManageHealthOk: 'Healthy',
+      agentManageHealthBroken: 'Broken',
+      agentManageHealthUnavailable: 'Unavailable',
+      agentManageHealthPendingUpdate: 'Restart pending update',
+      agentManageHealthPendingDelete: 'Pending deletion',
+      agentManageHealthUnknown: 'Unknown state',
+      agentManageLiveSessions: 'Active sessions: {count}',
+      agentManageDefaults: 'Defaults: {tools} tools · {skills} skills · prompt saved with preset',
+      agentManageBrokenReason: 'Broken: {message}',
+      agentManagePendingError: 'Last maintenance error: {message}',
+      agentManageEdit: 'Edit',
+      agentManageDelete: 'Delete',
+      agentManageReadonlyLegacy: 'Legacy generated presets are read-only and cannot be edited; copy it into a new V2 preset or delete it.',
+      agentManageEditPendingDelete: 'This preset is waiting for a restart to finish deletion and cannot be edited.',
+      agentManageEditUnavailable: 'This preset is not currently available in the preset list and cannot be edited.',
+      agentManageEditNoManager: 'The profile plugin manager is unavailable, so generated presets cannot be edited.',
+      agentManageEditBlocked: 'This preset cannot be edited right now.',
+      agentManageDeleteDefault: 'This is the current default preset and cannot be deleted; choose another default preset in the DSH Agent Preset settings first.',
+      agentManageDeletePending: 'This preset is already pending deletion and will be cleaned up after a restart.',
+      agentManageDeleteNoManager: 'No profile plugin manager is available, so generated presets cannot be deleted.',
+      agentManageDeleteBlocked: 'This preset cannot be deleted right now.',
+      agentManageEditTitle: 'Edit preset',
+      agentManageEditHint: 'Editing the Context Deck generated preset "{name}" ({id}).',
+      agentManageEditChip: 'Editing: {id}',
+      agentManagePackageName: 'Package name',
+      agentManageCancelEdit: 'Cancel editing and return to management',
+      agentManageSaveSectionTitle: 'Save changes',
+      agentManageSaveHint: 'Saving updates this generated preset and its defaults in place; active sessions keep the old configuration until a restart or a new session.',
+      agentManageSaveSubmit: 'Save preset changes',
+      agentManageSavedTitle: 'Preset changes saved',
+      agentManageSavedRestartTitle: 'Saved; takes effect after restart',
+      agentManageSavedApplied: 'Updated "{name}" ({id}). Package: {packageName}; defaults saved with the preset: {defaultToolCount} tools, {defaultSkillCount} skills, and the system prompt.',
+      agentManageSavedRestart: 'Saved changes to "{name}" ({id}); restart DSH for them to take effect.',
+      agentManageSavedInUse: 'Saved changes to "{name}" ({id}); restart DSH for them to take effect. Active sessions using this preset keep the old configuration; new sessions or a restart use the new configuration.',
+      agentManageConflict: 'Save failed: this preset changed since it was opened ({message}). Return to the management list and reopen it for editing.',
+      agentManageBack: 'Back to management',
+      agentManageEditPromptDefault: 'The default prompt is saved with the preset; no prompt-only scenario is created or bound, new sessions use the default prompt, and sessions can still modify it.',
+      agentManageEditLiveHint: '{count} active session(s) are currently using this preset; saving requires a restart to take effect, and active sessions keep the old configuration.',
+      agentManageDeleteConfirmTitle: 'Delete generated preset "{name}"?',
+      agentManageDeleteConfirmName: 'Name: {name} · ID: {id}',
+      agentManageDeleteConfirmSessions: 'Active sessions: {count}',
+      agentManageReferencedBy: 'Referenced by other presets: {ids}',
+      agentManageNoReferences: 'No other presets reference it.',
+      agentManageDeleteConfirm: 'Confirm delete',
+      agentManageDeleteConfirmWarn: 'Deleting removes this generated preset and its defaults; sessions using it keep the old configuration until they close.',
+      agentManageDeleteAppliedTitle: 'Generated preset deleted',
+      agentManageDeleteApplied: 'Deleted "{id}".',
+      agentManageDeleteRestartTitle: 'Marked for deletion',
+      agentManageDeleteRestart: 'Marked for deletion; cleanup completes after a restart.',
+      agentManageDeleteRestartDetail: 'Preset: {id} ({packageName})',
+      agentCategoryIdentity: 'Identity and prompt',
+      agentCategoryTools: 'Tools',
+      agentCategorySkills: 'Skills',
+      agentCategoryContext: 'Context',
+      agentCategoryPlanning: 'Planning and compaction',
+      agentCategoryDelegation: 'Delegation and workflows',
+      agentCategoryInteraction: 'Interaction',
+      agentFeaturePersonaTitle: 'Persona',
+      agentFeaturePersonaDesc: 'Set the persona prefix and suffix for the system prompt, plus optional prompt switches.',
+      agentFeatureProgressTitle: 'Progress updates',
+      agentFeatureProgressDesc: 'Give the model progress hints while long-running work is in flight.',
+      agentFeatureInstructionsTitle: 'Agent instructions',
+      agentFeatureInstructionsDesc: 'Read instruction files from the workspace into context.',
+      agentFeatureTimeTitle: 'Time context',
+      agentFeatureTimeDesc: 'Provide the current time and time zone to the model.',
+      agentFeatureWorkingDirTitle: 'Working directory context',
+      agentFeatureWorkingDirDesc: 'Tell the model the current working directory.',
+      agentFeatureLatestReminderTitle: 'Latest reminder',
+      agentFeatureLatestReminderDesc: 'Inject the latest reminder into context.',
+      agentFeatureNativeRegistryTitle: 'Native tool registry',
+      agentFeatureNativeRegistryDesc: 'Built-in registry that exposes natively registered tools.',
+      agentFeaturePtcRegistryTitle: 'PTC tool registry',
+      agentFeaturePtcRegistryDesc: 'Expose tools through programmatic tool calling (PTC).',
+      agentFeatureBashTitle: 'Bash tool',
+      agentFeatureBashDesc: 'The bash tool for running shell commands.',
+      agentFeaturePwshTitle: 'PowerShell tool',
+      agentFeaturePwshDesc: 'Tool for running commands through PowerShell.',
+      agentFeatureFsTitle: 'File system tools',
+      agentFeatureFsDesc: 'Tools for reading, writing, and editing files and applying patches.',
+      agentFeatureFsSearchTitle: 'File search tools',
+      agentFeatureFsSearchDesc: 'Search file names and contents in the project (glob / grep).',
+      agentFeatureJobsTitle: 'Background job tools',
+      agentFeatureJobsDesc: 'Inspect, wait for, and cancel background jobs.',
+      agentFeatureScheduleTitle: 'Scheduling tool',
+      agentFeatureScheduleDesc: 'Create and manage scheduled tasks.',
+      agentFeatureGoalTitle: 'Goal tools',
+      agentFeatureGoalDesc: 'Read, create, and update session goals.',
+      agentFeatureCommandGoalTitle: 'Goal command',
+      agentFeatureCommandGoalDesc: 'Manage session goals through a slash command.',
+      agentFeatureTodoTitle: 'Todo tool',
+      agentFeatureTodoDesc: 'Tool for maintaining a task list.',
+      agentFeatureWebTitle: 'Web tools',
+      agentFeatureWebDesc: 'Search the web and fetch page content.',
+      agentFeatureAskUserTitle: 'Ask user',
+      agentFeatureAskUserDesc: 'Let the model ask the user clarifying questions.',
+      agentFeatureCordisTitle: 'Cordis inspect',
+      agentFeatureCordisDesc: 'Inspect runtime Cordis services and methods.',
+      agentFeaturePresentTitle: 'Present tool',
+      agentFeaturePresentDesc: 'Show generated deliverable files to the user.',
+      agentFeatureDocumentTitle: 'Document tool',
+      agentFeatureDocumentDesc: 'Read and work with document content.',
+      agentFeaturePluginManagerTitle: 'Plugin manager tools',
+      agentFeaturePluginManagerDesc: 'List, toggle, and install plugins from a session.',
+      agentFeaturePluginMarketTitle: 'Plugin market tools',
+      agentFeaturePluginMarketDesc: 'Browse and install plugins from the plugin market.',
+      agentFeatureSkillFilesystemTitle: 'Filesystem skills',
+      agentFeatureSkillFilesystemDesc: 'Discover skills from filesystem directories.',
+      agentFeatureSkillToolTitle: 'Skill tool',
+      agentFeatureSkillToolDesc: 'Let the model load and invoke skills.',
+      agentFeaturePlanModeTitle: 'Plan mode',
+      agentFeaturePlanModeDesc: 'Have the model plan before acting.',
+      agentFeatureCompactionTitle: 'Context compaction',
+      agentFeatureCompactionDesc: 'Compact history when the context grows too long.',
+      agentFeatureCompactCommandTitle: 'Compact command',
+      agentFeatureCompactCommandDesc: 'Trigger context compaction manually via a slash command.',
+      agentFeaturePrunerTitle: 'Tool result pruning',
+      agentFeaturePrunerDesc: 'Prune oversized tool output to save context.',
+      agentFeatureSubagentControlTitle: 'Sub-agent control',
+      agentFeatureSubagentControlDesc: 'Message sub-agents, wait for results, and inspect the agent tree.',
+      agentFeatureSubagentTitle: 'Sub-agents',
+      agentFeatureSubagentDesc: 'Delegate work to separate sub-agents; configure which presets they may use.',
+      agentFeatureSubagentForkTitle: 'Sub-agent fork',
+      agentFeatureSubagentForkDesc: 'Fork a sub-agent from the current conversation context.',
+      agentFeatureWorkflowPtcTitle: 'PTC workflow engine',
+      agentFeatureWorkflowPtcDesc: 'Run scripted multi-agent workflows.',
+      agentFeatureWorkflowToolTitle: 'Workflow tool',
+      agentFeatureWorkflowToolDesc: 'Let the model launch scripted workflows.',
+      agentField_prefix: 'Prefix',
+      agentField_suffix: 'Suffix',
+      agentField_complete: 'Complete prompt',
+      agentField_includeRuntimeContext: 'Include runtime context',
+      agentField_maxBytes: 'Max bytes',
+      agentField_timeZone: 'Time zone',
+      agentField_refreshIntervalMs: 'Refresh interval (ms)',
+      agentField_enableRunInBackground: 'Allow background runs',
+      agentField_promoteOnTimeout: 'Promote on timeout',
+      agentField_read: 'Read',
+      agentField_readImage: 'Read image',
+      agentField_write: 'Write',
+      agentField_edit: 'Edit',
+      agentField_applyPatch: 'Apply patch',
+      agentField_sampleOverCapGlobResults: 'Sample glob results over cap',
+      agentField_globMaxResults: 'Glob max results',
+      agentField_grepMaxMatches: 'Grep max matches',
+      agentField_timeoutMs: 'Timeout (ms)',
+      agentField_waitTimeoutMs: 'Wait timeout (ms)',
+      agentField_maxWaitTimeoutMs: 'Max wait timeout (ms)',
+      agentField_maxConsecutiveWakes: 'Max consecutive wakes',
+      agentField_allowParallelInProgress: 'Allow parallel in-progress',
+      agentField_search: 'Search',
+      agentField_fetch: 'Fetch',
+      agentField_searchMaxResults: 'Search max results',
+      agentField_searchTimeoutMs: 'Search timeout (ms)',
+      agentField_fetchTimeoutMs: 'Fetch timeout (ms)',
+      agentField_fetchMaxOutputChars: 'Fetch max output chars',
+      agentField_mode: 'Mode',
+      agentField_timeout: 'Timeout',
+      agentField_includeDefaultRoots: 'Include default roots',
+      agentField_customSkillDirs: 'Custom skill directories',
+      agentField_section: 'Section',
+      agentField_thresholdChars: 'Threshold chars',
+      agentField_headChars: 'Head chars',
+      agentField_tailChars: 'Tail chars',
+      agentField_interrupt: 'Allow interrupt',
+      agentField_provider: 'Provider',
+      agentField_toolName: 'Tool name',
+      agentField_agentPreset: 'Sub-agent preset',
+      agentField_allowedAgentPresets: 'Allowed sub-agent presets',
+      agentField_modelSelection: 'Model selection',
+      agentField_modelDiscovery: 'Model discovery',
+      agentField_maxDepth: 'Max depth',
       orderTitle: 'Injection order',
       orderModeNative: 'DSH native order',
       orderModeCustom: 'Custom order',
@@ -809,6 +1518,89 @@ select.cdeck-input { cursor: pointer; }
 .cdeck-scenario-confirm-title { font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
 .cdeck-scenario-confirm-hint { margin-top: 2px; font-size: 11px; line-height: 1.55; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
 .cdeck-scenario-confirm-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
+.cdeck-agentpreset-card { display: flex; flex-direction: column; gap: 11px; min-width: 0; padding: 13px 14px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 2.2%, var(--dsw-alias-bg-base)); border: 1px solid var(--dsw-alias-border-l1); border-radius: 14px; }
+.cdeck-agentpreset-head { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+.cdeck-agentpreset-head-main { flex: 1 1 auto; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cdeck-agentpreset-icon { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); border: 1px solid var(--dsw-alias-border-l1); border-radius: 9px; }
+.cdeck-agentpreset-head > .cdeck-scenario-btn { flex: 0 0 auto; margin-left: auto; }
+.cdeck-agentpreset-title { font-size: 13px; font-weight: 650; line-height: 1.45; color: var(--dsw-alias-label-primary); }
+.cdeck-agentpreset-hint { max-width: 680px; font-size: 11.5px; line-height: 1.6; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.cdeck-agentpreset-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cdeck-agentpreset-loading { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--dsw-alias-label-secondary); }
+.cdeck-agentpreset-section-title { font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--dsw-alias-label-primary); }
+.cdeck-agentpreset-source { font-size: 11.5px; line-height: 1.55; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.cdeck-agentpreset-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.cdeck-agentpreset-check { display: flex; align-items: flex-start; gap: 8px; min-width: 0; font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--dsw-alias-label-primary); cursor: pointer; }
+.cdeck-agentpreset-check input { flex: 0 0 auto; width: 14px; height: 14px; margin: 3px 0 0; accent-color: var(--dsw-alias-brand-primary); cursor: pointer; }
+.cdeck-agentpreset-check-hint { margin: -5px 0 0 22px; font-size: 11px; line-height: 1.5; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.cdeck-agentpreset-warning { display: flex; flex-direction: column; gap: 4px; padding: 10px 11px; font-size: 11px; line-height: 1.55; color: var(--dsw-alias-label-secondary); background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 6%, var(--dsw-alias-bg-base)); border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 28%, transparent); border-radius: 10px; overflow-wrap: anywhere; }
+.cdeck-agentpreset-warning-title { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--dsw-alias-state-warn-primary); }
+.cdeck-agentpreset-warning ul { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 2px; }
+.cdeck-agentpreset-warning li { margin: 0; }
+.cdeck-agentpreset-result { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 3%, var(--dsw-alias-bg-base)); border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, var(--dsw-alias-border-l1)); border-radius: 11px; }
+.cdeck-agentpreset-result-title { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 650; line-height: 1.5; color: var(--dsw-alias-label-primary); }
+.cdeck-agentpreset-result-text { font-size: 11.5px; line-height: 1.6; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.cdeck-agentpreset-result-actions { display: flex; justify-content: flex-end; }
+.cdeck-agentpreset-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.cdeck-agentpreset-pane { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.cdeck-agentpreset-pane-head { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 13px 14px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 2.2%, var(--dsw-alias-bg-base)); border: 1px solid var(--dsw-alias-border-l1); border-radius: 14px; }
+.cdeck-agentpreset-pane-title { font-size: 15px; font-weight: 650; line-height: 1.4; color: var(--dsw-alias-label-primary); }
+.cdeck-agentpreset-pane-hint { max-width: 720px; font-size: 12px; line-height: 1.65; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.cdeck-agentpreset-notice { display: flex; align-items: flex-start; gap: 7px; padding: 9px 11px; font-size: 11.5px; line-height: 1.5; color: var(--dsw-alias-label-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 6%, var(--dsw-alias-bg-base)); border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, var(--dsw-alias-border-l1)); border-radius: 10px; overflow-wrap: anywhere; }
+.cdeck-agentpreset-section { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 13px 14px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 2.2%, var(--dsw-alias-bg-base)); border: 1px solid var(--dsw-alias-border-l1); border-radius: 14px; }
+.cdeck-agentpreset-subtitle { font-size: 12px; font-weight: 600; line-height: 1.45; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
+.cdeck-agentpreset-source-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cdeck-agentpreset-source-preset { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cdeck-agentpreset-source-preset-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.cdeck-agentpreset-editor-head { flex-direction: row; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 14px; }
+.cdeck-agentpreset-editor-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.cdeck-agentpreset-feature-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cdeck-agentpreset-feature { display: flex; flex-direction: column; gap: 9px; min-width: 0; padding: 11px; background: var(--dsw-alias-bg-base); border: 1px solid var(--dsw-alias-border-l1); border-radius: 11px; }
+.cdeck-agentpreset-feature-head { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.cdeck-agentpreset-feature-main { flex: 1 1 auto; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cdeck-agentpreset-feature-title { font-size: 12.5px; font-weight: 650; line-height: 1.45; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
+.cdeck-agentpreset-feature-desc { font-size: 11px; line-height: 1.5; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.cdeck-agentpreset-feature-tools { font-size: 10.5px; line-height: 1.5; color: var(--dsw-alias-label-secondary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.cdeck-agentpreset-feature-head > .cdeck-scenario-btn { flex: 0 0 auto; }
+.cdeck-agentpreset-feature-add { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.cdeck-agentpreset-feature-add > .cdeck-scenario-btn { margin-left: auto; }
+.cdeck-agentpreset-fields { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cdeck-agentpreset-readonly { padding: 7px 9px; font-size: 11px; line-height: 1.5; color: var(--dsw-alias-label-secondary); background: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, var(--dsw-alias-bg-base)); border: 1px dashed var(--dsw-alias-border-l2); border-radius: 8px; overflow-wrap: anywhere; }
+.cdeck-agentpreset-inline { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.cdeck-agentpreset-inline > .cdeck-scenario-input,
+.cdeck-agentpreset-inline > select.cdeck-scenario-input { flex: 1 1 220px; min-width: 160px; width: auto; }
+.cdeck-agentpreset-inline > input.cdeck-scenario-input[type="search"] { flex: 1 1 180px; }
+.cdeck-agentpreset-inline-check { align-items: center; gap: 6px; font-weight: 500; }
+.cdeck-agentpreset-inline-check input { margin-top: 0; }
+.cdeck-agentpreset-add-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.cdeck-agentpreset-add-row > .cdeck-scenario-input { flex: 1 1 200px; min-width: 140px; width: auto; }
+.cdeck-agentpreset-category { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.cdeck-agentpreset-category-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; padding-top: 3px; }
+.cdeck-agentpreset-category-title { font-size: 12px; font-weight: 650; line-height: 1.45; color: var(--dsw-alias-label-primary); }
+.cdeck-agentpreset-category-head .cdeck-agentpreset-add-row { flex: 1 1 auto; justify-content: flex-end; }
+.cdeck-agentpreset-whitelist { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.cdeck-agentpreset-whitelist-col { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.cdeck-agentpreset-option-list { display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow: auto; padding: 4px; background: var(--dsw-alias-bg-base); border: 1px solid var(--dsw-alias-border-l1); border-radius: 9px; }
+.cdeck-agentpreset-option { display: flex; align-items: flex-start; gap: 7px; min-width: 0; padding: 4px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.45; color: var(--dsw-alias-label-primary); border-radius: 6px; cursor: pointer; overflow-wrap: anywhere; }
+.cdeck-agentpreset-option:hover { background: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, transparent); }
+.cdeck-agentpreset-option input { flex: 0 0 auto; width: 13px; height: 13px; margin: 2px 0 0; accent-color: var(--dsw-alias-brand-primary); cursor: pointer; }
+.cdeck-agentpreset-asset-block { display: flex; flex-direction: column; gap: 7px; min-width: 0; padding-top: 4px; }
+.cdeck-agentpreset-textarea { height: auto; min-height: 84px; padding: 9px 11px; resize: vertical; line-height: 1.55; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.cdeck-agentpreset-yaml { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cdeck-agentpreset-yaml-text { min-height: 200px; white-space: pre; overflow: auto; }
+.cdeck-agentpreset-view-switch { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.cdeck-agentpreset-management { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cdeck-agentpreset-managed-list { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.cdeck-agentpreset-managed-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px 13px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 2.2%, var(--dsw-alias-bg-base)); border: 1px solid var(--dsw-alias-border-l1); border-radius: 13px; }
+.cdeck-agentpreset-managed-head { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 9px; min-width: 0; }
+.cdeck-agentpreset-managed-main { flex: 1 1 240px; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.cdeck-agentpreset-managed-name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.cdeck-agentpreset-managed-name { font-size: 13px; font-weight: 650; line-height: 1.45; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
+.cdeck-agentpreset-managed-id { font-size: 11px; line-height: 1.5; color: var(--dsw-alias-label-secondary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.cdeck-agentpreset-managed-meta { font-size: 11.5px; line-height: 1.55; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.cdeck-agentpreset-managed-actions { flex: 0 0 auto; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.cdeck-agentpreset-delete-confirm { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cdeck-agentpreset-delete-confirm-meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .cdeck-handle { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 22px; height: 22px; padding: 0; font: inherit; font-size: 13px; line-height: 1; color: var(--dsw-alias-label-secondary); background: transparent; border: 1px solid transparent; border-radius: 5px; cursor: grab; user-select: none; box-sizing: border-box; }
 .cdeck-handle:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); }
 .cdeck-handle:active { cursor: grabbing; }
@@ -3100,6 +3892,302 @@ select.cdeck-input { cursor: pointer; }
       }
     }
 
+    function agentPresetReasonText(t, preview) {
+      switch (preview && preview.reason) {
+        case 'agent-preset-service-unavailable': return t('agentPresetReasonAgentPresets')
+        case 'plugin-manager-unavailable': return t('agentPresetReasonManager')
+        case 'preset-store-unavailable': return t('agentPresetReasonStore')
+        case 'session-inactive': return t('agentPresetReasonSessionInactive')
+        case 'no-agent-preset': return t('agentPresetReasonNoPreset')
+        case 'source-preset-broken': return t('agentPresetReasonPresetBroken')
+        case 'source-preset-unreadable': return t('agentPresetReasonUnreadable')
+        case 'generated-source-unreadable': return t('agentPresetReasonGeneratedUnreadable')
+        case 'source-preset-unsupported': return t('agentPresetReasonUnsupported')
+        default: return t('agentPresetReasonUnknown', {
+          detail: preview && typeof preview.message === 'string' && preview.message.length > 0
+            ? preview.message
+            : '—',
+        })
+      }
+    }
+
+    function AgentPresetCreator({ t, sessionId, call, run, disabled = false }) {
+      const [open, setOpen] = useState(false)
+      const [loading, setLoading] = useState(false)
+      const [preview, setPreview] = useState(null)
+      const [previewError, setPreviewError] = useState(null)
+      const [name, setName] = useState('')
+      const [description, setDescription] = useState('')
+      const [presetId, setPresetId] = useState('')
+      const [includeSkills, setIncludeSkills] = useState(false)
+      const [formError, setFormError] = useState(null)
+      const [submitting, setSubmitting] = useState(false)
+      const [result, setResult] = useState(null)
+      const requestSeq = useRef(0)
+
+      useEffect(() => {
+        requestSeq.current += 1
+        setOpen(false)
+        setLoading(false)
+        setPreview(null)
+        setPreviewError(null)
+        setName('')
+        setDescription('')
+        setPresetId('')
+        setIncludeSkills(false)
+        setFormError(null)
+        setSubmitting(false)
+        setResult(null)
+        return () => { requestSeq.current += 1 }
+      }, [sessionId])
+
+      const close = () => {
+        requestSeq.current += 1
+        setOpen(false)
+        setLoading(false)
+        setPreview(null)
+        setPreviewError(null)
+        setName('')
+        setDescription('')
+        setPresetId('')
+        setIncludeSkills(false)
+        setFormError(null)
+        setSubmitting(false)
+        setResult(null)
+      }
+
+      const openCreator = async () => {
+        if (disabled || !sessionId || !call || loading || submitting) return
+        const seq = requestSeq.current += 1
+        setOpen(true)
+        setLoading(true)
+        setPreview(null)
+        setPreviewError(null)
+        setResult(null)
+        setFormError(null)
+        setName('')
+        setDescription('')
+        setPresetId('')
+        setIncludeSkills(false)
+        try {
+          const data = await call('agentPresetPreview', { sessionId })
+          if (requestSeq.current !== seq) return
+          setPreview(data)
+          if (data && data.available === true && typeof data.suggestedId === 'string') {
+            setPresetId(data.suggestedId)
+          }
+        } catch (error) {
+          if (requestSeq.current !== seq) return
+          setPreviewError(errorMessage(error))
+        } finally {
+          if (requestSeq.current === seq) setLoading(false)
+        }
+      }
+
+      const submit = async () => {
+        if (submitting || !preview || preview.available !== true) return
+        const trimmedName = name.trim()
+        if (trimmedName.length === 0) {
+          setFormError(t('agentPresetNameRequired'))
+          return
+        }
+        const trimmedId = presetId.trim()
+        if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(trimmedId)) {
+          setFormError(t('agentPresetIdInvalid'))
+          return
+        }
+        if (Array.isArray(preview.existingIds) && preview.existingIds.includes(trimmedId)) {
+          setFormError(t('agentPresetIdTaken'))
+          return
+        }
+        const trimmedDescription = description.trim()
+        if (trimmedDescription.length > 400) {
+          setFormError(t('agentPresetDescriptionTooLong'))
+          return
+        }
+        setFormError(null)
+        setSubmitting(true)
+        const outcome = await run('agent-preset:create', () => call('createAgentPreset', {
+          sessionId,
+          name: trimmedName,
+          description: trimmedDescription,
+          presetId: trimmedId,
+          includeSkills,
+        }), null)
+        setSubmitting(false)
+        if (outcome.ok) {
+          setResult(outcome.value)
+          setPreview(null)
+        } else if (!outcome.skipped) {
+          setFormError(outcome.error)
+        }
+      }
+
+      const onEnter = (event) => {
+        if (event.key !== 'Enter') return
+        if (event.isComposing === true || event.nativeEvent?.isComposing === true) return
+        event.preventDefault()
+        submit()
+      }
+
+      let body = null
+      if (open) {
+        if (loading) {
+          body = h('div', { className: 'cdeck-agentpreset-body' },
+            h('div', { role: 'status', className: 'cdeck-agentpreset-loading' },
+              h(Spinner, { size: 12 }), t('agentPresetLoading')),
+            h('div', { className: 'cdeck-agentpreset-actions' },
+              h('button', {
+                type: 'button', className: 'cdeck-scenario-btn', onClick: close,
+              }, t('cancel'))))
+        } else if (previewError) {
+          body = h('div', { className: 'cdeck-agentpreset-body' },
+            h('div', { role: 'alert', className: 'cdeck-scenario-error' },
+              h('span', { className: 'cdeck-scenario-error-icon' }, h(AlertIcon, { size: 14 })),
+              h('span', null, t('agentPresetPreviewFailed', { message: previewError }))),
+            h('div', { className: 'cdeck-agentpreset-actions' },
+              h('button', {
+                type: 'button', className: 'cdeck-scenario-btn', onClick: close,
+              }, t('close'))))
+        } else if (preview && preview.available !== true) {
+          body = h('div', { className: 'cdeck-agentpreset-body' },
+            h('div', { className: 'cdeck-agentpreset-section-title' }, t('agentPresetUnavailableTitle')),
+            h('div', { role: 'alert', className: 'cdeck-scenario-error' },
+              h('span', { className: 'cdeck-scenario-error-icon' }, h(AlertIcon, { size: 14 })),
+              h('span', null, agentPresetReasonText(t, preview))),
+            h('div', { className: 'cdeck-agentpreset-actions' },
+              h('button', {
+                type: 'button', className: 'cdeck-scenario-btn', onClick: close,
+              }, t('close'))))
+        } else if (result !== null) {
+          const restart = result.application === 'restart-required'
+          body = h('div', { className: 'cdeck-agentpreset-body' },
+            h('div', { role: 'status', className: 'cdeck-agentpreset-result' },
+              h('div', { className: 'cdeck-agentpreset-result-title' },
+                h(CheckIcon, { size: 14 }), t('agentPresetCreated')),
+              h('div', { className: 'cdeck-agentpreset-result-text' },
+                restart
+                  ? t('agentPresetRestart', { name: result.name, id: result.presetId })
+                  : t('agentPresetInstalled', { name: result.name, id: result.presetId })),
+              !restart
+                ? h('div', { className: 'cdeck-agentpreset-result-text' }, t('agentPresetRefreshHint'))
+                : null,
+              Array.isArray(result.warnings) && result.warnings.length > 0
+                ? h('div', { className: 'cdeck-agentpreset-result-text' },
+                    t('agentPresetWarnings', { warnings: result.warnings.join(' · ') }))
+                : null,
+              h('div', { className: 'cdeck-agentpreset-result-actions' },
+                h('button', {
+                  type: 'button', className: 'cdeck-scenario-btn cdeck-scenario-btn--primary',
+                  onClick: close,
+                }, t('agentPresetClose')))))
+        } else if (preview && preview.available === true) {
+          const counts = preview.counts || {}
+          const summary = scenarioSummaryParts(t, { counts })
+          const skillsOff = Number(counts.disabledSkills) > 0
+          const skillsText = skillsOff && !includeSkills
+            ? t('agentPresetSkillsSkipped', { count: counts.disabledSkills })
+            : summary.skillsText
+          const source = preview.sourcePreset || {}
+          body = h('div', { className: 'cdeck-agentpreset-body' },
+            h('div', { className: 'cdeck-agentpreset-section-title' }, t('agentPresetFormTitle')),
+            h('div', { className: 'cdeck-agentpreset-source' },
+              t('agentPresetSource', { name: source.name || source.id || '', id: source.id || '' })),
+            preview.hasPending === true
+              ? h('div', { className: 'cdeck-scenario-form-hint' }, t('agentPresetPendingHint'))
+              : null,
+            h('div', { className: 'cdeck-scenario-chips' },
+              h('span', {
+                className: 'cdeck-scenario-chip' + (summary.toolsOff ? ' cdeck-scenario-chip--warn' : ''),
+              }, summary.toolsText),
+              h('span', {
+                className: 'cdeck-scenario-chip' + (skillsOff ? ' cdeck-scenario-chip--warn' : ''),
+              }, skillsText)),
+            h('div', { className: 'cdeck-scenario-prompt' }, summary.promptText),
+            h('div', { className: 'cdeck-agentpreset-field' },
+              h('label', { className: 'cdeck-scenario-label', htmlFor: 'cdeck-agentpreset-name' },
+                t('agentPresetName')),
+              h('input', {
+                id: 'cdeck-agentpreset-name', className: 'cdeck-scenario-input', type: 'text',
+                value: name, maxLength: 80, disabled: submitting, autoFocus: true,
+                placeholder: t('agentPresetNamePlaceholder'),
+                onChange: (event) => { setName(event.target.value); setFormError(null) },
+                onKeyDown: onEnter,
+              })),
+            h('div', { className: 'cdeck-agentpreset-field' },
+              h('label', { className: 'cdeck-scenario-label', htmlFor: 'cdeck-agentpreset-description' },
+                t('agentPresetDescription')),
+              h('input', {
+                id: 'cdeck-agentpreset-description', className: 'cdeck-scenario-input', type: 'text',
+                value: description, maxLength: 400, disabled: submitting,
+                placeholder: t('agentPresetDescriptionPlaceholder'),
+                onChange: (event) => { setDescription(event.target.value); setFormError(null) },
+                onKeyDown: onEnter,
+              })),
+            h('div', { className: 'cdeck-agentpreset-field' },
+              h('label', { className: 'cdeck-scenario-label', htmlFor: 'cdeck-agentpreset-id' },
+                t('agentPresetId')),
+              h('input', {
+                id: 'cdeck-agentpreset-id', className: 'cdeck-scenario-input', type: 'text',
+                value: presetId, maxLength: 48, disabled: submitting,
+                spellCheck: false, autoCapitalize: 'off',
+                placeholder: t('agentPresetIdPlaceholder'),
+                onChange: (event) => { setPresetId(event.target.value); setFormError(null) },
+                onKeyDown: onEnter,
+              })),
+            h('label', { className: 'cdeck-agentpreset-check', htmlFor: 'cdeck-agentpreset-skills' },
+              h('input', {
+                id: 'cdeck-agentpreset-skills', type: 'checkbox', checked: includeSkills,
+                disabled: submitting,
+                onChange: (event) => { setIncludeSkills(event.target.checked); setFormError(null) },
+              }),
+              h('span', null, t('agentPresetIncludeSkills'))),
+            h('div', { className: 'cdeck-agentpreset-check-hint' },
+              t('agentPresetIncludeSkillsHint')),
+            h('div', { className: 'cdeck-agentpreset-warning' },
+              h('div', { className: 'cdeck-agentpreset-warning-title' },
+                h(AlertIcon, { size: 13 }), t('agentPresetWarningTitle')),
+              h('ul', null,
+                h('li', null, t('agentPresetWarningInstall')),
+                h('li', null, t('agentPresetWarningComposition')),
+                h('li', null, t('agentPresetWarningUse')))),
+            formError
+              ? h('div', { role: 'alert', className: 'cdeck-scenario-error' },
+                  h('span', { className: 'cdeck-scenario-error-icon' }, h(AlertIcon, { size: 14 })),
+                  h('span', null, formError))
+              : null,
+            h('div', { className: 'cdeck-agentpreset-actions' },
+              h('button', {
+                type: 'button', className: 'cdeck-scenario-btn', disabled: submitting,
+                onClick: close,
+              }, t('cancel')),
+              h('button', {
+                type: 'button', className: 'cdeck-scenario-btn cdeck-scenario-btn--primary',
+                disabled: submitting, onClick: submit,
+              }, submitting ? h(Spinner, { size: 12 }) : h(PlusIcon, { size: 12 }),
+                t('agentPresetSubmit'))))
+        }
+      }
+
+      return h('section', {
+        className: 'cdeck-agentpreset-card', 'aria-label': t('agentPresetTitle'),
+      },
+        h('div', { className: 'cdeck-agentpreset-head' },
+          h('span', { className: 'cdeck-agentpreset-icon', 'aria-hidden': 'true' },
+            h(LayersIcon, { size: 17 })),
+          h('div', { className: 'cdeck-agentpreset-head-main' },
+            h('div', { className: 'cdeck-agentpreset-title' }, t('agentPresetTitle')),
+            h('div', { className: 'cdeck-agentpreset-hint' }, t('agentPresetHint'))),
+          !open
+            ? h('button', {
+                type: 'button', className: 'cdeck-scenario-btn cdeck-scenario-btn--primary',
+                disabled: disabled === true || !sessionId || !call,
+                onClick: openCreator,
+              }, h(PlusIcon, { size: 12 }), t('agentPresetCreate'))
+            : null),
+        body)
+    }
+
     function ScenariosPane({ t, snap, sessionId, call, run, busy }) {
       const scenarios = Array.isArray(snap.scenarios) ? snap.scenarios : []
       const [editor, setEditor] = useState(null)
@@ -3215,9 +4303,10 @@ select.cdeck-input { cursor: pointer; }
         if (confirm.action === 'load') {
           const pendingHint = (snap.hasPending === true ? ' ' + t('scenarioLoadReplacePendingHint') : '')
             + (snap.timing === 'next-turn' ? ' ' + t('scenarioLoadPendingHint') : '')
+          const promptOnlyHint = confirmScenario.kind === 'prompt' ? ' ' + t('scenarioLoadPromptOnlyHint') : ''
           confirmCopy = {
             title: t('scenarioLoadTitle', { name: confirmScenario.name }),
-            hint: t('scenarioLoadHint') + pendingHint,
+            hint: t('scenarioLoadHint') + promptOnlyHint + pendingHint,
             label: t('confirmLoadScenario'),
             icon: h(RotateCcwIcon, { size: 12 }),
           }
@@ -3263,6 +4352,8 @@ select.cdeck-input { cursor: pointer; }
       const renderScenario = (scenario) => {
         const parts = scenarioSummaryParts(t, scenario)
         const confirming = confirm !== null && confirm.id === scenario.id && confirmCopy !== null
+        const boundPrompt = scenario.kind === 'prompt'
+          && typeof scenario.boundPresetId === 'string' && scenario.boundPresetId.length > 0
         return h('article', { key: scenario.id, className: 'cdeck-scenario-card' },
           h('div', { className: 'cdeck-scenario-card-main' },
             h('div', { className: 'cdeck-scenario-name' }, scenario.name),
@@ -3272,8 +4363,15 @@ select.cdeck-input { cursor: pointer; }
               }, parts.toolsText),
               h('span', {
                 className: 'cdeck-scenario-chip' + (parts.skillsOff ? ' cdeck-scenario-chip--warn' : ''),
-              }, parts.skillsText)),
-            h('div', { className: 'cdeck-scenario-prompt' }, parts.promptText)),
+              }, parts.skillsText),
+              boundPrompt
+                ? h('span', { className: 'cdeck-scenario-chip cdeck-scenario-chip--warn' },
+                    t('scenarioBoundPromptBadge', { id: scenario.boundPresetId }))
+                : null),
+            h('div', { className: 'cdeck-scenario-prompt' }, parts.promptText),
+            boundPrompt
+              ? h('div', { className: 'cdeck-scenario-form-hint' }, t('scenarioBoundCannotDelete'))
+              : null),
           confirming
             ? confirmNodeFor(scenario)
             : h('div', { className: 'cdeck-scenario-actions' },
@@ -3297,7 +4395,8 @@ select.cdeck-input { cursor: pointer; }
                 }, h(PencilIcon, { size: 12 }), t('scenarioRename')),
                 h('button', {
                   type: 'button', className: 'cdeck-scenario-btn cdeck-scenario-btn--delete',
-                  disabled: actionsDisabled,
+                  disabled: actionsDisabled || boundPrompt,
+                  title: boundPrompt ? t('scenarioBoundCannotDelete') : undefined,
                   'aria-label': t('scenarioDeleteNamed', { name: scenario.name }),
                   onClick: () => requestConfirm('delete', scenario),
                 }, h(TrashIcon, { size: 12 }), t('delete'))))
@@ -3367,6 +4466,2103 @@ select.cdeck-input { cursor: pointer; }
         editorNode,
         emptyNode,
         listNode)
+    }
+
+    // ------------------------------------------------------------ agent preset v2
+
+    function cloneJson(value) {
+      return value === undefined ? undefined : JSON.parse(JSON.stringify(value))
+    }
+
+    function isPlainRecord(value) {
+      return value !== null && typeof value === 'object' && !Array.isArray(value)
+    }
+
+    function sortedUniqueNames(list, options = {}) {
+      const filterRunCode = options.filterRunCode === true
+      const seen = new Set()
+      const out = []
+      for (const name of Array.isArray(list) ? list : []) {
+        if (typeof name !== 'string' || name.length === 0) continue
+        if (filterRunCode && name === 'run_code') continue
+        if (seen.has(name)) continue
+        seen.add(name)
+        out.push(name)
+      }
+      out.sort((a, b) => a.localeCompare(b))
+      return out
+    }
+
+    function pathValue(root, path) {
+      let node = root
+      for (const segment of path) {
+        if (node === undefined || node === null) return undefined
+        node = node[segment]
+      }
+      return node
+    }
+
+    function collectEntryIds(entries, out) {
+      const ids = out ?? new Set()
+      for (const entry of Array.isArray(entries) ? entries : []) {
+        if (!isPlainRecord(entry)) continue
+        if (typeof entry.id === 'string' && entry.id.length > 0) ids.add(entry.id)
+        if ((entry.group === true || entry.name === 'cordis:group') && Array.isArray(entry.config)) {
+          collectEntryIds(entry.config, ids)
+        }
+      }
+      return ids
+    }
+
+    function matchCatalogFeature(entry, features) {
+      if (!isPlainRecord(entry) || typeof entry.name !== 'string') return null
+      for (const feature of features) {
+        const match = feature && feature.match
+        if (!match || match.name !== entry.name) continue
+        if (Array.isArray(match.ids) && !match.ids.includes(entry.id)) continue
+        if (Array.isArray(match.excludeIds) && match.excludeIds.includes(entry.id)) continue
+        return feature
+      }
+      return null
+    }
+
+    function scanFeatureInstances(plugins, catalog) {
+      const features = catalog && Array.isArray(catalog.features) ? catalog.features : []
+      const found = []
+      const walk = (entries, listPath) => {
+        if (!Array.isArray(entries)) return
+        entries.forEach((entry, index) => {
+          if (!isPlainRecord(entry)) return
+          const feature = matchCatalogFeature(entry, features)
+          if (feature !== null) found.push({ entry, feature, path: [...listPath, index] })
+          if ((entry.group === true || entry.name === 'cordis:group') && Array.isArray(entry.config)) {
+            walk(entry.config, [...listPath, index, 'config'])
+          }
+        })
+      }
+      walk(plugins, [])
+      return found
+    }
+
+    function featureToolNames(entry, feature) {
+      const config = isPlainRecord(entry) && isPlainRecord(entry.config) ? entry.config : {}
+      const tools = []
+      const add = (name) => {
+        if (typeof name === 'string' && name.length > 0 && !tools.includes(name)) tools.push(name)
+      }
+      const toolNameOr = (fallback) => (typeof config.toolName === 'string' && config.toolName.length > 0
+        ? config.toolName
+        : fallback)
+      if (feature.id === 'tool-fs') {
+        if (config.read !== false) add('read')
+        if (config.readImage !== false) add('read_image')
+        if (config.write !== false) add('write')
+        if (config.edit !== false) add('edit')
+        if (config.applyPatch !== false) add('apply_patch')
+      } else if (feature.id === 'tool-web') {
+        if (config.search !== false) add('web_search')
+        if (config.fetch !== false) add('web_fetch')
+      } else if (feature.id === 'tool-subagent') {
+        add(toolNameOr('subagent'))
+        if (config.modelDiscovery === true) add('list_subagent_models')
+      } else if (feature.id === 'tool-subagent-fork') {
+        add(toolNameOr('subagent_fork'))
+      } else {
+        for (const name of Array.isArray(feature.tools) ? feature.tools : []) add(name)
+      }
+      return tools
+    }
+
+    function providedToolNames(instances) {
+      const names = []
+      for (const instance of instances) {
+        for (const name of featureToolNames(instance.entry, instance.feature)) {
+          if (!names.includes(name)) names.push(name)
+        }
+      }
+      return names
+    }
+
+    function uniqueEntryId(base, used) {
+      const root = typeof base === 'string' && base.length > 0 ? base : 'feature'
+      let id = root
+      let suffix = 2
+      while (used.has(id)) {
+        id = root + '-' + suffix
+        suffix += 1
+      }
+      used.add(id)
+      return id
+    }
+
+    function addFeatureInstance(plugins, feature, catalog, usedToolNames) {
+      const template = cloneJson(feature.template)
+      const entry = isPlainRecord(template) ? template : { name: feature.match && feature.match.name }
+      if (typeof entry.id !== 'string' || entry.id.length === 0) entry.id = feature.id
+      const used = collectEntryIds(plugins)
+      entry.id = uniqueEntryId(entry.id, used)
+      if (feature.id === 'tool-subagent' || feature.id === 'tool-subagent-fork') {
+        if (!isPlainRecord(entry.config)) entry.config = {}
+        const fallback = feature.id === 'tool-subagent-fork' ? 'subagent_fork' : 'subagent'
+        const baseName = typeof entry.config.toolName === 'string' && entry.config.toolName.length > 0
+          ? entry.config.toolName
+          : fallback
+        const names = usedToolNames instanceof Set ? usedToolNames : new Set()
+        const additional = names.size > 0
+        let toolName = baseName
+        let suffix = 2
+        while (names.has(toolName)) {
+          toolName = baseName + '-' + suffix
+          suffix += 1
+        }
+        names.add(toolName)
+        entry.config.toolName = toolName
+        if (additional && feature.id === 'tool-subagent') entry.config.modelDiscovery = false
+      }
+      const groups = catalog && isPlainRecord(catalog.groups) ? catalog.groups : {}
+      const groupSpec = typeof feature.group === 'string' ? groups[feature.group] : undefined
+      if (isPlainRecord(groupSpec)) {
+        let group = plugins.find(item => isPlainRecord(item) && item.id === groupSpec.id
+          && (item.group === true || item.name === 'cordis:group') && Array.isArray(item.config))
+        if (group === undefined) {
+          group = {
+            id: groupSpec.id,
+            name: typeof groupSpec.name === 'string' ? groupSpec.name : 'cordis:group',
+            group: true,
+            ...(groupSpec.isolate === undefined ? {} : { isolate: cloneJson(groupSpec.isolate) }),
+            config: [],
+          }
+          plugins.push(group)
+        }
+        group.config.push(entry)
+        return entry
+      }
+      plugins.push(entry)
+      return entry
+    }
+
+    function removeInstanceAt(plugins, path, catalog) {
+      if (!Array.isArray(path) || path.length === 0) return false
+      const parentPath = path.slice(0, -1)
+      const index = path[path.length - 1]
+      const parent = pathValue(plugins, parentPath)
+      if (!Array.isArray(parent) || typeof index !== 'number' || index < 0 || index >= parent.length) return false
+      parent.splice(index, 1)
+      if (parentPath.length === 2 && parentPath[1] === 'config' && parent.length === 0) {
+        const groupIndex = parentPath[0]
+        const group = plugins[groupIndex]
+        const groups = catalog && isPlainRecord(catalog.groups) ? catalog.groups : {}
+        const knownGroup = isPlainRecord(group)
+          && (typeof group.id === 'string' && Object.values(groups).some(spec => isPlainRecord(spec) && spec.id === group.id))
+        if (knownGroup && (group.group === true || group.name === 'cordis:group')) {
+          plugins.splice(groupIndex, 1)
+        }
+      }
+      return true
+    }
+
+    function localizedText(t, key, fallback) {
+      if (typeof key !== 'string' || key.length === 0) return fallback
+      const value = t(key)
+      if (typeof value !== 'string' || value.length === 0 || value === key) return fallback
+      return value
+    }
+
+    function fieldLabelText(t, key) {
+      const dictionaryKey = 'agentField_' + key
+      const value = t(dictionaryKey)
+      if (typeof value === 'string' && value.length > 0 && value !== dictionaryKey) return value
+      return key
+    }
+
+    function promptSourceLabel(t, source) {
+      switch (source) {
+        case 'preset-default': return t('agentPromptSourcePresetDefault')
+        case 'linked-scenario': return t('agentPromptSourceLinked')
+        case 'linked-scenario-missing': return t('agentPromptSourceMissing')
+        case 'legacy-snapshot': return t('agentPromptSourceLegacy')
+        case 'session': return t('agentPromptSourceSession')
+        case 'scenario': return t('agentPromptSourceScenario')
+        case 'empty': return t('agentPromptSourceEmpty')
+        default: return t('agentPromptSourceUnknown')
+      }
+    }
+
+    function emptyPromptPolicy() {
+      return { overrides: {}, disabled: [], custom: [], order: null }
+    }
+
+    function promptPolicySummary(t, prompt) {
+      const policy = isPlainRecord(prompt) ? prompt : {}
+      const overrides = isPlainRecord(policy.overrides) ? Object.keys(policy.overrides).length : 0
+      const disabled = Array.isArray(policy.disabled) ? policy.disabled.length : 0
+      const custom = Array.isArray(policy.custom) ? policy.custom.length : 0
+      const parts = []
+      if (overrides > 0) parts.push(t('scenarioPromptOverrides', { count: overrides }))
+      if (disabled > 0) parts.push(t('scenarioPromptDisabled', { count: disabled }))
+      if (custom > 0) parts.push(t('scenarioPromptCustom', { count: custom }))
+      if (Array.isArray(policy.order)) parts.push(t('scenarioPromptOrder'))
+      return t('scenarioPromptSummary', {
+        summary: parts.length === 0 ? t('scenarioPromptNone') : parts.join(' · '),
+      })
+    }
+
+    function scenarioOptionLabel(t, scenario) {
+      const parts = [scenario.name || scenario.id]
+      if (scenario.kind === 'prompt') parts.push(t('agentScenarioKindPrompt'))
+      if (typeof scenario.boundPresetId === 'string' && scenario.boundPresetId.length > 0) {
+        parts.push(t('agentScenarioBound', { id: scenario.boundPresetId }))
+      }
+      return parts.join(' · ')
+    }
+
+    function healthLabelText(t, health) {
+      switch (health) {
+        case 'ok': return t('agentManageHealthOk')
+        case 'broken': return t('agentManageHealthBroken')
+        case 'unavailable': return t('agentManageHealthUnavailable')
+        case 'pending-update': return t('agentManageHealthPendingUpdate')
+        case 'pending-delete': return t('agentManageHealthPendingDelete')
+        default: return t('agentManageHealthUnknown')
+      }
+    }
+
+    function editBlockedReasonText(t, item, canInstall) {
+      if (!isPlainRecord(item)) return t('agentManageEditBlocked')
+      if (item.legacy === true || item.format === 1) return t('agentManageReadonlyLegacy')
+      if (item.pending === 'delete' || item.health === 'pending-delete') return t('agentManageEditPendingDelete')
+      if (item.health === 'unavailable') return t('agentManageEditUnavailable')
+      if (item.deleteBlockedReason === 'plugin-manager-unavailable' || canInstall === false) return t('agentManageEditNoManager')
+      return t('agentManageEditBlocked')
+    }
+
+    function deleteBlockedReasonText(t, item) {
+      if (!isPlainRecord(item)) return t('agentManageDeleteBlocked')
+      const reason = item.deleteBlockedReason || item.blockedReason
+      if (reason === 'default-preset' || item.isDefault === true) return t('agentManageDeleteDefault')
+      if (reason === 'delete-pending' || item.pending === 'delete' || item.health === 'pending-delete') {
+        return t('agentManageDeletePending')
+      }
+      if (reason === 'plugin-manager-unavailable') return t('agentManageDeleteNoManager')
+      return t('agentManageDeleteBlocked')
+    }
+
+    function AgentPane({ t, sessionId, call }) {
+      const [workspace, setWorkspace] = useState(null)
+      const [loading, setLoading] = useState(true)
+      const [loadError, setLoadError] = useState(null)
+      const [draft, setDraft] = useState(null)
+      const [promptSource, setPromptSource] = useState('empty')
+      const [sourceWarnings, setSourceWarnings] = useState([])
+      const [availableTools, setAvailableTools] = useState([])
+      const [availableSkills, setAvailableSkills] = useState([])
+      const [sourceBusy, setSourceBusy] = useState(false)
+      const [sourcePresetId, setSourcePresetId] = useState('')
+      const [error, setError] = useState(null)
+      const [notice, setNotice] = useState(null)
+      const [submitting, setSubmitting] = useState(false)
+      const [result, setResult] = useState(null)
+      const [toolSearch, setToolSearch] = useState('')
+      const [skillSearch, setSkillSearch] = useState('')
+      const [newToolName, setNewToolName] = useState('')
+      const [newSkillName, setNewSkillName] = useState('')
+      const [addSelections, setAddSelections] = useState({})
+      const [scenarioId, setScenarioId] = useState('')
+      const [promptScenarioId, setPromptScenarioId] = useState('')
+      const [toolPresetId, setToolPresetId] = useState('')
+      const [skillPresetId, setSkillPresetId] = useState('')
+      const [toolPresetName, setToolPresetName] = useState('')
+      const [skillPresetName, setSkillPresetName] = useState('')
+      const [promptPresetId, setPromptPresetId] = useState('')
+      const [promptPresetName, setPromptPresetName] = useState('')
+      const [assetBusy, setAssetBusy] = useState(false)
+      const [confirmAsset, setConfirmAsset] = useState(null)
+      const [yamlOpen, setYamlOpen] = useState(false)
+      const [yamlLoading, setYamlLoading] = useState(false)
+      const [yamlText, setYamlText] = useState('')
+      const [yamlError, setYamlError] = useState(null)
+      const [yamlBusy, setYamlBusy] = useState(false)
+      const [agentView, setAgentView] = useState('create')
+      const [managed, setManaged] = useState([])
+      const [managementWarnings, setManagementWarnings] = useState([])
+      const [managementDefaultId, setManagementDefaultId] = useState(undefined)
+      const [managementLoaded, setManagementLoaded] = useState(false)
+      const [managementLoading, setManagementLoading] = useState(false)
+      const [managementError, setManagementError] = useState(null)
+      const [managementAction, setManagementAction] = useState(null)
+      const [deletePreflight, setDeletePreflight] = useState(null)
+      const [deleteResult, setDeleteResult] = useState(null)
+      const [editing, setEditing] = useState(null)
+      const seqRef = useRef(0)
+
+      useEffect(() => {
+        seqRef.current += 1
+        const seq = seqRef.current
+        setWorkspace(null)
+        setLoading(true)
+        setLoadError(null)
+        setDraft(null)
+        setPromptSource('empty')
+        setSourceWarnings([])
+        setAvailableTools([])
+        setAvailableSkills([])
+        setSourcePresetId('')
+        setError(null)
+        setNotice(null)
+        setSubmitting(false)
+        setResult(null)
+        setToolSearch('')
+        setSkillSearch('')
+        setNewToolName('')
+        setNewSkillName('')
+        setAddSelections({})
+        setScenarioId('')
+        setPromptScenarioId('')
+        setToolPresetId('')
+        setSkillPresetId('')
+        setToolPresetName('')
+        setSkillPresetName('')
+        setPromptPresetId('')
+        setPromptPresetName('')
+        setAssetBusy(false)
+        setConfirmAsset(null)
+        setYamlOpen(false)
+        setYamlLoading(false)
+        setYamlText('')
+        setYamlError(null)
+        setYamlBusy(false)
+        setSourceBusy(false)
+        setAgentView('create')
+        setManaged([])
+        setManagementWarnings([])
+        setManagementDefaultId(undefined)
+        setManagementLoaded(false)
+        setManagementLoading(false)
+        setManagementError(null)
+        setManagementAction(null)
+        setDeletePreflight(null)
+        setDeleteResult(null)
+        setEditing(null)
+        if (!sessionId || !call) {
+          setLoading(false)
+          return undefined
+        }
+        ;(async () => {
+          try {
+            const data = await call('agentPresetWorkspace', { sessionId })
+            if (seqRef.current !== seq) return
+            setWorkspace(data)
+          } catch (failure) {
+            if (seqRef.current !== seq) return
+            setLoadError(errorMessage(failure))
+          } finally {
+            if (seqRef.current === seq) setLoading(false)
+          }
+        })()
+        return () => { seqRef.current += 1 }
+      }, [sessionId, call])
+
+      const catalog = workspace && isPlainRecord(workspace.catalog)
+        ? workspace.catalog
+        : { version: 1, categories: [], groups: {}, features: [] }
+      const catalogFeatures = Array.isArray(catalog.features) ? catalog.features : []
+      const catalogCategories = Array.isArray(catalog.categories) ? catalog.categories : []
+      const presets = workspace && Array.isArray(workspace.presets) ? workspace.presets : []
+      const scenarios = workspace && Array.isArray(workspace.scenarios) ? workspace.scenarios : []
+      const assets = workspace && isPlainRecord(workspace.assets) ? workspace.assets : {}
+      const toolPresets = Array.isArray(assets.toolPresets) ? assets.toolPresets : []
+      const skillPresets = Array.isArray(assets.skillPresets) ? assets.skillPresets : []
+      const workspaceTools = workspace && Array.isArray(workspace.tools) ? workspace.tools : []
+      const workspaceSkills = workspace && Array.isArray(workspace.skills) ? workspace.skills : []
+      const canInstall = workspace !== null && workspace.canInstall === true
+      const instances = draft === null ? [] : scanFeatureInstances(draft.plugins, catalog)
+      const instanceProvidedTools = providedToolNames(instances)
+      const allowedTools = draft && Array.isArray(draft.allowedTools)
+        ? draft.allowedTools.filter(name => typeof name === 'string' && name !== 'run_code')
+        : []
+      const allowedSkills = draft && Array.isArray(draft.allowedSkills)
+        ? draft.allowedSkills.filter(name => typeof name === 'string')
+        : []
+      const catalogToolNames = []
+      for (const feature of catalogFeatures) {
+        for (const name of Array.isArray(feature.tools) ? feature.tools : []) {
+          if (typeof name === 'string' && name !== 'run_code' && !catalogToolNames.includes(name)) {
+            catalogToolNames.push(name)
+          }
+        }
+      }
+      const toolOptions = sortedUniqueNames([
+        ...workspaceTools, ...availableTools, ...allowedTools, ...catalogToolNames, ...instanceProvidedTools,
+      ], { filterRunCode: true })
+      const skillOptions = sortedUniqueNames([...workspaceSkills, ...availableSkills, ...allowedSkills])
+
+      const presetLabel = (preset) => {
+        if (typeof preset.id !== 'string' || preset.id.length === 0) return ''
+        if (typeof preset.name === 'string' && preset.name.length > 0) return preset.name + ' (' + preset.id + ')'
+        return preset.id
+      }
+
+      const refreshWorkspace = async () => {
+        if (!sessionId || !call) return null
+        try {
+          const data = await call('agentPresetWorkspace', { sessionId })
+          setWorkspace(data)
+          return data
+        } catch (failure) {
+          setError(errorMessage(failure))
+          return null
+        }
+      }
+
+      const retryLoad = async () => {
+        if (!sessionId || !call) return
+        seqRef.current += 1
+        const seq = seqRef.current
+        setLoading(true)
+        setLoadError(null)
+        try {
+          const data = await call('agentPresetWorkspace', { sessionId })
+          if (seqRef.current !== seq) return
+          setWorkspace(data)
+        } catch (failure) {
+          if (seqRef.current !== seq) return
+          setLoadError(errorMessage(failure))
+        } finally {
+          if (seqRef.current === seq) setLoading(false)
+        }
+      }
+
+      const loadManagement = async () => {
+        if (!call) return null
+        setManagementLoading(true)
+        setManagementError(null)
+        try {
+          const data = await call('agentPresetManagement', {})
+          setManaged(data && Array.isArray(data.managed) ? data.managed : [])
+          setManagementWarnings(data && Array.isArray(data.warnings) ? data.warnings : [])
+          setManagementDefaultId(data && typeof data.defaultPresetId === 'string' ? data.defaultPresetId : undefined)
+          setManagementLoaded(true)
+          return data
+        } catch (failure) {
+          setManagementLoaded(true)
+          setManagementError(errorMessage(failure))
+          return null
+        } finally {
+          setManagementLoading(false)
+        }
+      }
+
+      const switchAgentView = (view) => {
+        if (submitting || editing !== null || managementAction !== null) return
+        if (view === agentView) {
+          if (view === 'manage') {
+            setDeletePreflight(null)
+            void loadManagement()
+          }
+          return
+        }
+        setAgentView(view)
+        setError(null)
+        setNotice(null)
+        setResult(null)
+        setDeletePreflight(null)
+        if (view === 'manage') {
+          void loadManagement()
+        } else {
+          setDeleteResult(null)
+        }
+      }
+
+      const returnToManagement = () => {
+        if (submitting) return
+        setDraft(null)
+        setEditing(null)
+        setResult(null)
+        setPromptSource('empty')
+        setSourceWarnings([])
+        setAvailableTools([])
+        setAvailableSkills([])
+        setYamlOpen(false)
+        setYamlLoading(false)
+        setYamlText('')
+        setYamlError(null)
+        setError(null)
+        setNotice(null)
+        setAddSelections({})
+        setScenarioId('')
+        setPromptScenarioId('')
+        setToolSearch('')
+        setSkillSearch('')
+        setNewToolName('')
+        setNewSkillName('')
+        setConfirmAsset(null)
+        setDeletePreflight(null)
+        setAgentView('manage')
+        void loadManagement()
+      }
+
+      const startEdit = async (item) => {
+        if (!isPlainRecord(item) || submitting || managementAction !== null) return
+        if (item.canEdit !== true || item.legacy === true || item.format === 1) return
+        setManagementAction('edit:' + item.presetId)
+        setError(null)
+        setNotice(null)
+        setResult(null)
+        setDeletePreflight(null)
+        setDeleteResult(null)
+        try {
+          const data = await call('agentPresetEditSource', { presetId: item.presetId })
+          const nextDraft = data && isPlainRecord(data.draft) ? cloneJson(data.draft) : null
+          if (nextDraft === null) throw new Error(t('agentManageEditBlocked'))
+          setDraft(nextDraft)
+          setEditing({
+            presetId: typeof data.presetId === 'string' && data.presetId.length > 0 ? data.presetId : item.presetId,
+            packageName: typeof data.packageName === 'string' ? data.packageName : (item.packageName || ''),
+            revision: typeof data.revision === 'string' ? data.revision : '',
+            liveSessions: typeof data.liveSessions === 'number' && data.liveSessions > 0 ? data.liveSessions : 0,
+          })
+          setPromptSource(nextDraft && isPlainRecord(nextDraft.prompt) ? 'preset-default' : 'empty')
+          setSourceWarnings(Array.isArray(data.warnings) ? data.warnings : [])
+          setAvailableTools(sortedUniqueNames(data.availableTools, { filterRunCode: true }))
+          setAvailableSkills(sortedUniqueNames(data.availableSkills))
+          setAddSelections({})
+          setScenarioId('')
+          setPromptScenarioId('')
+          setToolSearch('')
+          setSkillSearch('')
+          setYamlOpen(false)
+          setYamlLoading(false)
+          setYamlText('')
+          setYamlError(null)
+          setConfirmAsset(null)
+          setAgentView('manage')
+        } catch (failure) {
+          setError(t('agentManageEditLoadFailed', { message: errorMessage(failure) }))
+        } finally {
+          setManagementAction(null)
+        }
+      }
+
+      const requestDeletePreset = async (item) => {
+        if (!isPlainRecord(item) || submitting || managementAction !== null) return
+        setError(null)
+        setNotice(null)
+        setDeleteResult(null)
+        setDeletePreflight(null)
+        setManagementAction('preflight:' + item.presetId)
+        try {
+          const data = await call('agentPresetDeletePreflight', { presetId: item.presetId })
+          setDeletePreflight(isPlainRecord(data) ? data : {
+            ...item, referencedBy: [], warnings: [], canDelete: false,
+          })
+        } catch (failure) {
+          setError(errorMessage(failure))
+        } finally {
+          setManagementAction(null)
+        }
+      }
+
+      const confirmDeletePreset = async () => {
+        if (!isPlainRecord(deletePreflight) || deletePreflight.canDelete !== true) return
+        if (submitting || managementAction !== null) return
+        const presetId = typeof deletePreflight.presetId === 'string' ? deletePreflight.presetId : ''
+        if (presetId.length === 0) return
+        setManagementAction('delete:' + presetId)
+        setError(null)
+        setNotice(null)
+        try {
+          const data = await call('deleteAgentPresetV2', { presetId })
+          setDeletePreflight(null)
+          setDeleteResult({
+            ...(isPlainRecord(data) ? data : {}),
+            presetId: data && typeof data.presetId === 'string' ? data.presetId : presetId,
+            packageName: data && typeof data.packageName === 'string'
+              ? data.packageName
+              : (typeof deletePreflight.packageName === 'string' ? deletePreflight.packageName : ''),
+            application: data && data.application === 'restart-required' ? 'restart-required' : 'applied',
+          })
+          await loadManagement()
+        } catch (failure) {
+          setError(errorMessage(failure))
+        } finally {
+          setManagementAction(null)
+        }
+      }
+
+      const chooseSource = async (source) => {
+        if (sourceBusy || submitting || !call || !sessionId) return
+        setSourceBusy(true)
+        setError(null)
+        setNotice(null)
+        try {
+          const data = await call('agentPresetSource', { sessionId, source })
+          setDraft(cloneJson(data && data.draft) ?? null)
+          setPromptSource(data && typeof data.promptSource === 'string' ? data.promptSource : 'empty')
+          setSourceWarnings(data && Array.isArray(data.warnings) ? data.warnings : [])
+          setAvailableTools(sortedUniqueNames(data && data.availableTools, { filterRunCode: true }))
+          setAvailableSkills(sortedUniqueNames(data && data.availableSkills))
+          setResult(null)
+          setConfirmAsset(null)
+          setYamlOpen(false)
+          setYamlError(null)
+          setYamlText('')
+          setAddSelections({})
+          setScenarioId('')
+          setPromptScenarioId('')
+          setNotice(t('agentSourceChosen'))
+        } catch (failure) {
+          setError(errorMessage(failure))
+          setNotice(null)
+        } finally {
+          setSourceBusy(false)
+        }
+      }
+
+      const discardDraft = () => {
+        if (submitting) return
+        setDraft(null)
+        setPromptSource('empty')
+        setSourceWarnings([])
+        setAvailableTools([])
+        setAvailableSkills([])
+        setResult(null)
+        setConfirmAsset(null)
+        setYamlOpen(false)
+        setYamlLoading(false)
+        setYamlText('')
+        setYamlError(null)
+        setError(null)
+        setNotice(null)
+        setAddSelections({})
+        setScenarioId('')
+        setPromptScenarioId('')
+        setToolSearch('')
+        setSkillSearch('')
+        setNewToolName('')
+        setNewSkillName('')
+      }
+
+      const commitPlugins = (next, options = {}) => {
+        const keepOldTools = options.keepOldTools === true
+        if (draft !== null) {
+          const beforeTools = providedToolNames(scanFeatureInstances(draft.plugins, catalog))
+          const afterTools = providedToolNames(scanFeatureInstances(next.plugins, catalog))
+          const afterSet = new Set(afterTools)
+          const selected = new Set(sortedUniqueNames(next.allowedTools, { filterRunCode: true }))
+          for (const name of afterTools) selected.add(name)
+          if (!keepOldTools) {
+            for (const name of beforeTools) {
+              if (!afterSet.has(name)) selected.delete(name)
+            }
+          }
+          next.allowedTools = sortedUniqueNames([...selected], { filterRunCode: true })
+        }
+        setDraft(next)
+      }
+
+      const updateFeatureField = (path, field, value) => {
+        if (draft === null || submitting) return
+        const next = cloneJson(draft)
+        const entry = pathValue(next.plugins, path)
+        if (!isPlainRecord(entry)) return
+        if (!isPlainRecord(entry.config)) entry.config = {}
+        if (value === undefined) delete entry.config[field.key]
+        else entry.config[field.key] = value
+        commitPlugins(next)
+      }
+
+      const addFeature = (feature) => {
+        if (draft === null || submitting || !feature) return
+        if (feature.multiple !== true && instances.some(instance => instance.feature.id === feature.id)) return
+        const next = cloneJson(draft)
+        const usedToolNames = new Set()
+        for (const instance of instances) {
+          const config = isPlainRecord(instance.entry.config) ? instance.entry.config : {}
+          if (typeof config.toolName === 'string' && config.toolName.length > 0) usedToolNames.add(config.toolName)
+          if (instance.feature.id === 'tool-subagent' && (typeof config.toolName !== 'string' || config.toolName.length === 0)) {
+            usedToolNames.add('subagent')
+          }
+          if (instance.feature.id === 'tool-subagent-fork' && (typeof config.toolName !== 'string' || config.toolName.length === 0)) {
+            usedToolNames.add('subagent_fork')
+          }
+        }
+        addFeatureInstance(next.plugins, feature, catalog, usedToolNames)
+        commitPlugins(next)
+        setError(null)
+        setNotice(t('agentFeatureAdded', {
+          name: localizedText(t, feature.titleKey, feature.title || feature.id),
+        }))
+      }
+
+      const removeFeature = (instance) => {
+        if (draft === null || submitting) return
+        const next = cloneJson(draft)
+        if (!removeInstanceAt(next.plugins, instance.path, catalog)) return
+        commitPlugins(next)
+        setError(null)
+        setNotice(t('agentFeatureRemoved', {
+          name: localizedText(t, instance.feature.titleKey, instance.feature.title || instance.feature.id),
+        }))
+      }
+
+      const setAllowedTools = (list) => {
+        if (draft === null || submitting) return
+        const next = cloneJson(draft)
+        next.allowedTools = sortedUniqueNames(list, { filterRunCode: true })
+        setDraft(next)
+      }
+
+      const toggleTool = (name, checked) => {
+        if (draft === null || submitting || name === 'run_code') return
+        setAllowedTools(checked ? [...allowedTools, name] : allowedTools.filter(item => item !== name))
+      }
+
+      const toggleSkill = (name, checked) => {
+        if (draft === null || submitting) return
+        const next = cloneJson(draft)
+        const current = Array.isArray(next.allowedSkills) ? next.allowedSkills : []
+        next.allowedSkills = sortedUniqueNames(checked ? [...current, name] : current.filter(item => item !== name))
+        setDraft(next)
+      }
+
+      const addNamedTool = () => {
+        if (draft === null || submitting) return
+        const name = newToolName.trim()
+        if (name.length === 0 || name === 'run_code') return
+        setAllowedTools([...allowedTools, name])
+        setNewToolName('')
+      }
+
+      const addNamedSkill = () => {
+        if (draft === null || submitting) return
+        const name = newSkillName.trim()
+        if (name.length === 0) return
+        const next = cloneJson(draft)
+        next.allowedSkills = sortedUniqueNames([...allowedSkills, name])
+        setDraft(next)
+        setNewSkillName('')
+      }
+
+      const updateBasic = (field, value) => {
+        if (draft === null || submitting) return
+        setDraft({ ...draft, [field]: value })
+        setError(null)
+      }
+
+      const knownToolPool = () => toolOptions
+      const knownSkillPool = () => skillOptions
+
+      const applyScenarioPart = (scenario, part) => {
+        if (draft === null || submitting || !scenario) return
+        const next = cloneJson(draft)
+        const config = isPlainRecord(scenario.config) ? scenario.config : {}
+        if (part === 'tools' || part === 'all') {
+          const disabled = new Set(Array.isArray(config.disabledTools) ? config.disabledTools : [])
+          next.allowedTools = knownToolPool().filter(name => !disabled.has(name))
+        }
+        if (part === 'skills' || part === 'all') {
+          const disabled = new Set(Array.isArray(config.disabledSkills) ? config.disabledSkills : [])
+          next.allowedSkills = knownSkillPool().filter(name => !disabled.has(name))
+        }
+        if (part === 'prompt' || part === 'all') {
+          next.prompt = isPlainRecord(config.prompt) ? cloneJson(config.prompt) : emptyPromptPolicy()
+        }
+        setDraft(next)
+        if (part === 'prompt' || part === 'all') setPromptSource('scenario')
+        setError(null)
+        setNotice(t('agentScenarioApplied', { name: scenario.name || scenario.id }))
+      }
+
+      const applyAssetPreset = (kind, asset, mode) => {
+        if (draft === null || submitting || !asset || !Array.isArray(asset.members)) return
+        const next = cloneJson(draft)
+        if (kind === 'tool') {
+          const members = sortedUniqueNames(asset.members, { filterRunCode: true })
+          next.allowedTools = mode === 'append'
+            ? sortedUniqueNames([...allowedTools, ...members], { filterRunCode: true })
+            : members
+        } else {
+          const members = sortedUniqueNames(asset.members)
+          next.allowedSkills = mode === 'append' ? sortedUniqueNames([...allowedSkills, ...members]) : members
+        }
+        setDraft(next)
+        setError(null)
+        setNotice(t('agentAssetApplied', { name: asset.name || asset.id }))
+      }
+
+      const saveFragmentPresetFor = async (kind) => {
+        if (assetBusy || submitting || draft === null) return
+        const rawName = kind === 'tool' ? toolPresetName : skillPresetName
+        const name = rawName.trim()
+        if (name.length === 0) {
+          setError(t('agentAssetNameRequired'))
+          return
+        }
+        setAssetBusy(true)
+        setError(null)
+        setNotice(null)
+        try {
+          const members = kind === 'tool' ? allowedTools : allowedSkills
+          const data = await call('saveFragmentPreset', { kind, name, members: cloneJson(members) })
+          const saved = data && data.asset
+          await refreshWorkspace()
+          if (saved && typeof saved.id === 'string') {
+            if (kind === 'tool') setToolPresetId(saved.id)
+            else setSkillPresetId(saved.id)
+          }
+          if (kind === 'tool') setToolPresetName('')
+          else setSkillPresetName('')
+          setNotice(t(kind === 'tool' ? 'agentToolPresetSaved' : 'agentSkillPresetSaved', { name }))
+        } catch (failure) {
+          setError(errorMessage(failure))
+        } finally {
+          setAssetBusy(false)
+        }
+      }
+
+      const deleteFragmentPresetAsset = async (kind, id) => {
+        if (assetBusy || submitting || typeof id !== 'string' || id.length === 0) return
+        setAssetBusy(true)
+        setError(null)
+        setNotice(null)
+        try {
+          await call('deleteFragmentPreset', { kind, id })
+          await refreshWorkspace()
+          if (kind === 'tool') setToolPresetId('')
+          else setSkillPresetId('')
+          setConfirmAsset(null)
+          setNotice(t('agentAssetDeleted'))
+        } catch (failure) {
+          setError(errorMessage(failure))
+        } finally {
+          setAssetBusy(false)
+        }
+      }
+
+      const savePromptPresetFor = async () => {
+        if (assetBusy || submitting || draft === null) return
+        const name = promptPresetName.trim()
+        if (name.length === 0) {
+          setError(t('agentAssetNameRequired'))
+          return
+        }
+        setAssetBusy(true)
+        setError(null)
+        setNotice(null)
+        try {
+          const data = await call('savePromptPreset', { name, prompt: cloneJson(draft.prompt) })
+          await refreshWorkspace()
+          const scenario = data && data.scenario
+          if (scenario && typeof scenario.id === 'string') setPromptPresetId(scenario.id)
+          setPromptPresetName('')
+          setNotice(t('agentPromptPresetSaved', { name }))
+        } catch (failure) {
+          setError(errorMessage(failure))
+        } finally {
+          setAssetBusy(false)
+        }
+      }
+
+      const useCurrentPrompt = () => {
+        if (draft === null || submitting) return
+        const current = workspace && workspace.currentPrompt
+        if (!isPlainRecord(current)) return
+        setDraft({ ...draft, prompt: cloneJson(current) })
+        setPromptSource('session')
+        setError(null)
+        setNotice(t('agentPromptCaptured'))
+      }
+
+      const clearPrompt = () => {
+        if (draft === null || submitting) return
+        setDraft({ ...draft, prompt: emptyPromptPolicy() })
+        setPromptSource('empty')
+        setError(null)
+        setNotice(t('agentPromptCleared'))
+      }
+
+      const openYaml = async () => {
+        if (yamlOpen) {
+          setYamlOpen(false)
+          setYamlError(null)
+          return
+        }
+        if (draft === null || submitting || yamlLoading) return
+        setYamlOpen(true)
+        setYamlLoading(true)
+        setYamlError(null)
+        setYamlText('')
+        try {
+          const data = await call('agentPresetComposeYaml', { plugins: cloneJson(draft.plugins) })
+          setYamlText(data && typeof data.yaml === 'string' ? data.yaml : '')
+        } catch (failure) {
+          setYamlError(t('agentYamlSerializeFailed', { message: errorMessage(failure) }))
+        } finally {
+          setYamlLoading(false)
+        }
+      }
+
+      const applyYaml = async () => {
+        if (yamlBusy || submitting || draft === null) return
+        setYamlBusy(true)
+        setYamlError(null)
+        try {
+          const data = await call('agentPresetParseYaml', { yaml: yamlText })
+          const plugins = data && Array.isArray(data.plugins) ? cloneJson(data.plugins) : null
+          if (plugins === null) throw new Error(t('agentYamlInvalid'))
+          const next = cloneJson(draft)
+          next.plugins = plugins
+          const afterTools = providedToolNames(scanFeatureInstances(next.plugins, catalog))
+          next.allowedTools = sortedUniqueNames([...allowedTools, ...afterTools], { filterRunCode: true })
+          setDraft(next)
+          setYamlOpen(false)
+          setYamlError(null)
+          setError(null)
+          setNotice(t('agentYamlApplied'))
+        } catch (failure) {
+          setYamlError(t('agentYamlParseFailed', { message: errorMessage(failure) }))
+        } finally {
+          setYamlBusy(false)
+        }
+      }
+
+      const savePreset = async () => {
+        if (draft === null || submitting) return
+        const trimmedName = String(draft.name || '').trim()
+        if (trimmedName.length === 0) {
+          setError(t('agentPresetNameRequired'))
+          return
+        }
+        if (trimmedName.length > 80) {
+          setError(t('agentPresetNameTooLong'))
+          return
+        }
+        if (String(draft.description || '').trim().length > 400) {
+          setError(t('agentPresetDescriptionTooLong'))
+          return
+        }
+        if (editing !== null) {
+          if (canInstall !== true) {
+            setError(t('agentInstallUnavailable'))
+            return
+          }
+          setError(null)
+          setNotice(null)
+          setSubmitting(true)
+          try {
+            const next = cloneJson(draft)
+            next.presetId = editing.presetId
+            next.name = trimmedName
+            next.description = String(next.description || '').trim()
+            const data = await call('updateAgentPresetV2', { draft: next, revision: editing.revision })
+            const base = isPlainRecord(data) ? data : {}
+            setResult({
+              ...base,
+              kind: 'edit',
+              presetId: typeof base.presetId === 'string' ? base.presetId : editing.presetId,
+              name: typeof base.name === 'string' ? base.name : trimmedName,
+            })
+            setYamlOpen(false)
+            await loadManagement()
+          } catch (failure) {
+            if (failure && failure.code === 'PRESET_CHANGED') {
+              setError(t('agentManageConflict', { message: errorMessage(failure) }))
+            } else {
+              setError(errorMessage(failure))
+            }
+          } finally {
+            setSubmitting(false)
+          }
+          return
+        }
+        const trimmedId = String(draft.presetId || '').trim()
+        if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(trimmedId)) {
+          setError(t('agentPresetIdInvalid'))
+          return
+        }
+        if (presets.some(preset => preset.id === trimmedId)) {
+          setError(t('agentPresetIdTaken'))
+          return
+        }
+        if (canInstall !== true) {
+          setError(t('agentInstallUnavailable'))
+          return
+        }
+        setError(null)
+        setNotice(null)
+        setSubmitting(true)
+        try {
+          const next = cloneJson(draft)
+          next.presetId = trimmedId
+          next.name = trimmedName
+          next.description = String(next.description || '').trim()
+          const data = await call('createAgentPresetV2', { draft: next })
+          setResult(data)
+          setYamlOpen(false)
+        } catch (failure) {
+          setError(errorMessage(failure))
+        } finally {
+          setSubmitting(false)
+        }
+      }
+
+      const resetForAnother = () => {
+        setResult(null)
+        setDraft(null)
+        setPromptSource('empty')
+        setSourceWarnings([])
+        setAvailableTools([])
+        setAvailableSkills([])
+        setYamlOpen(false)
+        setYamlText('')
+        setYamlError(null)
+        setError(null)
+        setNotice(null)
+        setAddSelections({})
+        setScenarioId('')
+        setPromptScenarioId('')
+        void refreshWorkspace()
+      }
+
+      const renderFeatureField = (feature, instance, field) => {
+        const config = isPlainRecord(instance.entry.config) ? instance.entry.config : {}
+        const raw = Object.prototype.hasOwnProperty.call(config, field.key) ? config[field.key] : undefined
+        const fieldId = 'cdeck-agentpreset-field-' + feature.id + '-' + instance.path.join('-') + '-' + field.key
+        const labelText = fieldLabelText(t, field.key)
+        const readOnlyNode = (message) => h('div', {
+          className: 'cdeck-agentpreset-readonly', 'data-feature': feature.id, 'data-field': field.key,
+        }, message)
+        const wrap = (control) => h('div', { key: field.key, className: 'cdeck-agentpreset-field' },
+          h('label', { className: 'cdeck-scenario-label', htmlFor: fieldId }, labelText),
+          control)
+        const commit = (value) => updateFeatureField(instance.path, field, value)
+        const attrs = {
+          'data-feature': feature.id, 'data-field': field.key, id: fieldId, disabled: submitting,
+        }
+
+        if (field.type === 'boolean') {
+          if (raw !== undefined && typeof raw !== 'boolean') return wrap(readOnlyNode(t('agentFeatureExprReadonly')))
+          return wrap(h('input', {
+            ...attrs, type: 'checkbox', checked: raw === true || (raw === undefined && field.default === true),
+            onChange: (event) => commit(event.target.checked),
+          }))
+        }
+        if (field.type === 'number') {
+          if (raw !== undefined && typeof raw !== 'number' && typeof raw !== 'string') {
+            return wrap(readOnlyNode(t('agentFeatureExprReadonly')))
+          }
+          const value = typeof raw === 'number' ? String(raw) : (typeof raw === 'string' ? raw : '')
+          return wrap(h('input', {
+            ...attrs, type: 'number', className: 'cdeck-scenario-input', value,
+            onChange: (event) => {
+              const text = event.target.value
+              if (text.trim().length === 0) {
+                commit(undefined)
+                return
+              }
+              const number = Number(text)
+              if (Number.isFinite(number)) commit(number)
+            },
+          }))
+        }
+        if (field.type === 'textarea') {
+          if (raw !== undefined && typeof raw !== 'string') return wrap(readOnlyNode(t('agentFeatureExprReadonly')))
+          return wrap(h('textarea', {
+            ...attrs, className: 'cdeck-scenario-input cdeck-agentpreset-textarea', rows: 3,
+            value: typeof raw === 'string' ? raw : '',
+            onChange: (event) => commit(event.target.value),
+          }))
+        }
+        if (field.type === 'select') {
+          if (raw !== undefined && typeof raw !== 'string') return wrap(readOnlyNode(t('agentFeatureExprReadonly')))
+          const values = (Array.isArray(field.options) ? field.options : []).map(option => String(option))
+          const value = typeof raw === 'string' ? raw : ''
+          if (value.length > 0 && !values.includes(value)) values.push(value)
+          return wrap(h('select', {
+            ...attrs, className: 'cdeck-scenario-input', value,
+            onChange: (event) => commit(event.target.value),
+          }, values.map(option => h('option', { key: option, value: option }, option))))
+        }
+        if (field.type === 'string-list') {
+          if (raw !== undefined && !Array.isArray(raw)) return wrap(readOnlyNode(t('agentFeatureExprReadonly')))
+          const items = Array.isArray(raw) ? raw : []
+          if (items.some(item => typeof item !== 'string')) return wrap(readOnlyNode(t('agentFeatureExprReadonly')))
+          return wrap(h('textarea', {
+            ...attrs, className: 'cdeck-scenario-input cdeck-agentpreset-textarea', rows: 3,
+            value: items.join('\n'),
+            onChange: (event) => commit(event.target.value.split('\n')
+              .map(line => line.trim())
+              .filter(line => line.length > 0)),
+          }))
+        }
+        if (field.type === 'preset') {
+          if (raw !== undefined && typeof raw !== 'string') return wrap(readOnlyNode(t('agentFeatureExprReadonly')))
+          const value = typeof raw === 'string' ? raw : ''
+          const entries = presets.map(preset => ({ id: preset.id, label: presetLabel(preset) }))
+          const draftId = typeof draft.presetId === 'string' ? draft.presetId.trim() : ''
+          if (draftId.length > 0 && !entries.some(entry => entry.id === draftId)) {
+            entries.push({ id: draftId, label: draftId + ' (' + t('agentFeaturePresetThisDraft') + ')' })
+          }
+          if (value.length > 0 && !entries.some(entry => entry.id === value)) {
+            entries.push({ id: value, label: value + ' (' + t('agentFeaturePresetUnknown') + ')' })
+          }
+          return wrap(h('select', {
+            ...attrs, className: 'cdeck-scenario-input', value,
+            onChange: (event) => commit(event.target.value.length === 0 ? undefined : event.target.value),
+          },
+            h('option', { value: '' }, t('agentFeaturePresetInherit')),
+            entries.map(entry => h('option', { key: entry.id, value: entry.id }, entry.label))))
+        }
+        if (field.type === 'preset-list') {
+          if (raw !== undefined && !Array.isArray(raw)) return wrap(readOnlyNode(t('agentFeatureExprReadonly')))
+          const selected = Array.isArray(raw) ? raw : []
+          if (selected.some(item => typeof item !== 'string')) return wrap(readOnlyNode(t('agentFeatureExprReadonly')))
+          const entries = presets.map(preset => ({ id: preset.id, label: presetLabel(preset) }))
+          const draftId = typeof draft.presetId === 'string' ? draft.presetId.trim() : ''
+          if (draftId.length > 0 && !entries.some(entry => entry.id === draftId)) {
+            entries.push({ id: draftId, label: draftId + ' (' + t('agentFeaturePresetThisDraft') + ')' })
+          }
+          for (const id of selected) {
+            if (!entries.some(entry => entry.id === id)) {
+              entries.push({ id, label: id + ' (' + t('agentFeaturePresetUnknown') + ')' })
+            }
+          }
+          if (entries.length === 0) return wrap(readOnlyNode(t('agentFeaturePresetChecklistEmpty')))
+          return wrap(h('div', {
+            className: 'cdeck-agentpreset-fields', 'data-feature': feature.id, 'data-field': field.key,
+          }, entries.map(entry => h('label', {
+            key: entry.id, className: 'cdeck-agentpreset-check cdeck-agentpreset-inline-check',
+          },
+            h('input', {
+              type: 'checkbox', 'data-feature': feature.id, 'data-field': field.key, 'data-preset-id': entry.id,
+              checked: selected.includes(entry.id), disabled: submitting,
+              onChange: (event) => {
+                const nextList = event.target.checked
+                  ? [...selected.filter(id => id !== entry.id), entry.id]
+                  : selected.filter(id => id !== entry.id)
+                commit(nextList)
+              },
+            }),
+            h('span', null, entry.label)))))
+        }
+        if (field.numberOrLiteral === true) {
+          if (raw !== undefined && typeof raw !== 'string' && typeof raw !== 'number') {
+            return wrap(readOnlyNode(t('agentFeatureExprReadonly')))
+          }
+          const value = raw === undefined ? '' : String(raw)
+          return wrap(h('input', {
+            ...attrs, type: 'text', className: 'cdeck-scenario-input', value,
+            onChange: (event) => {
+              const text = event.target.value.trim()
+              if (text.length === 0) commit(undefined)
+              else if (/^\d+$/.test(text)) commit(Number(text))
+              else commit(text)
+            },
+          }))
+        }
+        if (raw !== undefined && typeof raw !== 'string') return wrap(readOnlyNode(t('agentFeatureExprReadonly')))
+        return wrap(h('input', {
+          ...attrs, type: 'text', className: 'cdeck-scenario-input',
+          value: typeof raw === 'string' ? raw : '',
+          onChange: (event) => commit(event.target.value),
+        }))
+      }
+
+      const renderFeatureCard = (instance) => {
+        const feature = instance.feature
+        const title = localizedText(t, feature.titleKey, feature.title || feature.id)
+        const description = localizedText(t, feature.descriptionKey, feature.description || '')
+        const fields = Array.isArray(feature.fields) ? feature.fields : []
+        const tools = featureToolNames(instance.entry, feature)
+        return h('article', {
+          key: instance.feature.id + ':' + instance.path.join('.'),
+          className: 'cdeck-agentpreset-feature',
+          'data-feature-id': instance.feature.id,
+          'data-instance': instance.path.join('.'),
+        },
+          h('div', { className: 'cdeck-agentpreset-feature-head' },
+            h('div', { className: 'cdeck-agentpreset-feature-main' },
+              h('div', { className: 'cdeck-agentpreset-feature-title' }, title),
+              description.length > 0 ? h('div', { className: 'cdeck-agentpreset-feature-desc' }, description) : null,
+              tools.length > 0
+                ? h('div', { className: 'cdeck-agentpreset-feature-tools' },
+                    t('agentFeatureProvidedTools', { tools: tools.join(', ') }))
+                : null),
+            h('button', {
+              type: 'button', className: 'cdeck-scenario-btn cdeck-scenario-btn--delete',
+              'data-remove-feature': instance.feature.id,
+              'aria-label': t('agentFeatureRemoveNamed', { name: title }),
+              disabled: submitting, onClick: () => removeFeature(instance),
+            }, h(TrashIcon, { size: 12 }), t('agentFeatureRemove'))),
+          fields.length === 0
+            ? h('div', { className: 'cdeck-scenario-form-hint' }, t('agentFeatureNoFields'))
+            : h('div', { className: 'cdeck-agentpreset-fields' },
+                fields.map(field => renderFeatureField(instance.feature, instance, field))))
+      }
+
+      const renderCategory = (category) => {
+        const categoryFeatures = catalogFeatures.filter(feature => feature.category === category.id)
+        if (categoryFeatures.length === 0) return null
+        const categoryInstances = instances.filter(instance => instance.feature.category === category.id)
+        const groups = []
+        for (const feature of categoryFeatures) {
+          const featureInstances = categoryInstances.filter(instance => instance.feature.id === feature.id)
+          if (featureInstances.length > 0) groups.push({ feature, featureInstances })
+        }
+        const addable = categoryFeatures.filter(feature => feature.multiple === true
+          || !categoryInstances.some(instance => instance.feature.id === feature.id))
+        const selection = typeof addSelections[category.id] === 'string' ? addSelections[category.id] : ''
+        const selectedFeature = addable.find(feature => feature.id === selection) || null
+        const addRow = addable.length === 0 ? null : h('div', { className: 'cdeck-agentpreset-add-row' },
+          h('span', { className: 'cdeck-scenario-form-hint' }, t('agentCategoryAddFeature')),
+          h('select', {
+            id: 'cdeck-add-feature-' + category.id, className: 'cdeck-scenario-input', value: selection,
+            'aria-label': t('agentCategoryAddFeature'), disabled: submitting,
+            onChange: (event) => {
+              const value = event.target.value
+              setAddSelections(prev => ({ ...prev, [category.id]: value }))
+            },
+          },
+            h('option', { value: '' }, t('agentCategoryAddPlaceholder')),
+            addable.map(feature => h('option', { key: feature.id, value: feature.id },
+              localizedText(t, feature.titleKey, feature.title || feature.id)))),
+          h('button', {
+            type: 'button', id: 'cdeck-add-feature-apply-' + category.id,
+            className: 'cdeck-scenario-btn', disabled: submitting || selectedFeature === null,
+            onClick: () => {
+              if (selectedFeature === null) return
+              addFeature(selectedFeature)
+              setAddSelections(prev => ({ ...prev, [category.id]: '' }))
+            },
+          }, h(PlusIcon, { size: 12 }), t('agentCategoryAddButton')))
+        return h('div', { key: category.id, className: 'cdeck-agentpreset-category' },
+          h('div', { className: 'cdeck-agentpreset-category-head' },
+            h('div', { className: 'cdeck-agentpreset-category-title' },
+              localizedText(t, category.titleKey, category.id)),
+            addRow),
+          groups.map(group => h('div', {
+            key: group.feature.id, className: 'cdeck-agentpreset-feature-group',
+          },
+            group.featureInstances.map(renderFeatureCard),
+            group.feature.multiple === true
+              ? h('div', { className: 'cdeck-agentpreset-feature-add' },
+                  h('button', {
+                    type: 'button', className: 'cdeck-scenario-btn',
+                    'data-add-instance': group.feature.id, disabled: submitting,
+                    onClick: () => addFeature(group.feature),
+                  }, h(PlusIcon, { size: 12 }), t('agentFeatureAddOne')))
+              : null)))
+      }
+
+      const renderWhitelistColumn = (kind) => {
+        const isTool = kind === 'tool'
+        const search = isTool ? toolSearch : skillSearch
+        const setSearch = isTool ? setToolSearch : setSkillSearch
+        const options = isTool ? toolOptions : skillOptions
+        const selected = isTool ? allowedTools : allowedSkills
+        const name = isTool ? newToolName : newSkillName
+        const setName = isTool ? setNewToolName : setNewSkillName
+        const query = search.trim().toLocaleLowerCase()
+        const matches = options.filter(option => (isTool ? option !== 'run_code' : true)
+          && (query.length === 0 || option.toLocaleLowerCase().includes(query)))
+        const add = isTool ? addNamedTool : addNamedSkill
+        return h('div', { className: 'cdeck-agentpreset-whitelist-col' },
+          h('div', { className: 'cdeck-agentpreset-subtitle' },
+            t(isTool ? 'agentToolsAllowlist' : 'agentSkillsAllowlist') + ' · ' + t('agentAllowedCount', { count: selected.length })),
+          h('input', {
+            id: 'cdeck-agentpreset-' + kind + '-search', className: 'cdeck-scenario-input', type: 'search',
+            value: search, disabled: submitting, placeholder: t(isTool ? 'agentToolSearchPlaceholder' : 'agentSkillSearchPlaceholder'),
+            onChange: (event) => setSearch(event.target.value),
+          }),
+          matches.length === 0
+            ? h('div', { className: 'cdeck-scenario-form-hint' }, t('agentAllowEmpty'))
+            : h('div', { className: 'cdeck-agentpreset-option-list' },
+                matches.map(option => h('label', { key: option, className: 'cdeck-agentpreset-option' },
+                  h('input', {
+                    type: 'checkbox', id: 'cdeck-agentpreset-' + kind + '-' + option,
+                    'data-tool': isTool ? option : undefined,
+                    'data-skill': isTool ? undefined : option,
+                    checked: selected.includes(option), disabled: submitting,
+                    onChange: (event) => {
+                      if (isTool) toggleTool(option, event.target.checked)
+                      else toggleSkill(option, event.target.checked)
+                    },
+                  }),
+                  h('span', null, option)))),
+          h('div', { className: 'cdeck-agentpreset-add-row' },
+            h('input', {
+              id: 'cdeck-agentpreset-new-' + kind, className: 'cdeck-scenario-input', type: 'text',
+              value: name, disabled: submitting,
+              placeholder: t(isTool ? 'agentAddToolPlaceholder' : 'agentAddSkillPlaceholder'),
+              onChange: (event) => setName(event.target.value),
+            }),
+            h('button', {
+              type: 'button', id: 'cdeck-agentpreset-add-' + kind, className: 'cdeck-scenario-btn',
+              disabled: submitting || name.trim().length === 0 || (isTool && name.trim() === 'run_code'),
+              onClick: add,
+            }, t(isTool ? 'agentAddTool' : 'agentAddSkill'))))
+      }
+
+      const renderScenarioSection = () => {
+        const selected = scenarios.find(scenario => scenario.id === scenarioId) || null
+        const apply = (part) => {
+          if (selected !== null) applyScenarioPart(selected, part)
+        }
+        return h('section', { className: 'cdeck-agentpreset-section' },
+          h('div', { className: 'cdeck-agentpreset-section-title' }, t('agentScenarioSectionTitle')),
+          h('div', { className: 'cdeck-scenario-form-hint' }, t('agentScenarioSectionHint')),
+          h('div', { className: 'cdeck-agentpreset-inline' },
+            h('select', {
+              id: 'cdeck-agentpreset-scenario', className: 'cdeck-scenario-input', value: scenarioId,
+              disabled: submitting, onChange: (event) => setScenarioId(event.target.value),
+            },
+              h('option', { value: '' }, t('agentScenarioSelectPlaceholder')),
+              scenarios.map(scenario => h('option', { key: scenario.id, value: scenario.id },
+                scenarioOptionLabel(t, scenario))))),
+          h('div', { className: 'cdeck-agentpreset-actions' },
+            h('button', {
+              type: 'button', id: 'cdeck-agentpreset-scenario-tools', className: 'cdeck-scenario-btn',
+              disabled: submitting || selected === null, onClick: () => apply('tools'),
+            }, t('agentScenarioApplyTools')),
+            h('button', {
+              type: 'button', id: 'cdeck-agentpreset-scenario-skills', className: 'cdeck-scenario-btn',
+              disabled: submitting || selected === null, onClick: () => apply('skills'),
+            }, t('agentScenarioApplySkills')),
+            h('button', {
+              type: 'button', id: 'cdeck-agentpreset-scenario-prompt', className: 'cdeck-scenario-btn',
+              disabled: submitting || selected === null, onClick: () => apply('prompt'),
+            }, t('agentScenarioApplyPrompt')),
+            h('button', {
+              type: 'button', id: 'cdeck-agentpreset-scenario-all',
+              className: 'cdeck-scenario-btn cdeck-scenario-btn--primary',
+              disabled: submitting || selected === null, onClick: () => apply('all'),
+            }, t('agentScenarioApplyAll'))))
+      }
+
+      const renderFragmentAssetBlock = (kind) => {
+        const isTool = kind === 'tool'
+        const list = isTool ? toolPresets : skillPresets
+        const selectedId = isTool ? toolPresetId : skillPresetId
+        const setSelectedId = isTool ? setToolPresetId : setSkillPresetId
+        const name = isTool ? toolPresetName : skillPresetName
+        const setName = isTool ? setToolPresetName : setSkillPresetName
+        const selected = list.find(item => item.id === selectedId) || null
+        const confirming = confirmAsset !== null && confirmAsset.kind === kind && confirmAsset.id === selectedId
+        const apply = (mode) => {
+          if (selected !== null) applyAssetPreset(kind, selected, mode)
+        }
+        return h('div', { key: kind + '-presets', className: 'cdeck-agentpreset-asset-block' },
+          h('div', { className: 'cdeck-agentpreset-subtitle' },
+            t(isTool ? 'agentToolPresetsTitle' : 'agentSkillPresetsTitle')),
+          h('div', { className: 'cdeck-agentpreset-inline' },
+            h('select', {
+              id: 'cdeck-agentpreset-' + kind + '-preset', className: 'cdeck-scenario-input', value: selectedId,
+              disabled: submitting, onChange: (event) => setSelectedId(event.target.value),
+            },
+              h('option', { value: '' }, t('agentAssetSelectPlaceholder')),
+              list.map(item => h('option', { key: item.id, value: item.id }, item.name || item.id))),
+            h('button', {
+              type: 'button', className: 'cdeck-scenario-btn', 'data-asset': kind + '-replace',
+              disabled: submitting || assetBusy || selected === null, onClick: () => apply('replace'),
+            }, t('agentAssetReplace')),
+            h('button', {
+              type: 'button', className: 'cdeck-scenario-btn', 'data-asset': kind + '-append',
+              disabled: submitting || assetBusy || selected === null, onClick: () => apply('append'),
+            }, t('agentAssetAppend')),
+            h('button', {
+              type: 'button', className: 'cdeck-scenario-btn cdeck-scenario-btn--delete',
+              'data-asset': kind + '-delete', disabled: submitting || assetBusy || selected === null,
+              onClick: () => setConfirmAsset({ kind, id: selectedId }),
+            }, t('agentAssetDelete'))),
+          confirming
+            ? h('div', { className: 'cdeck-scenario-confirm' },
+                h('div', { className: 'cdeck-scenario-confirm-actions' },
+                  h('button', {
+                    type: 'button', className: 'cdeck-scenario-btn', disabled: assetBusy,
+                    onClick: () => setConfirmAsset(null),
+                  }, t('cancel')),
+                  h('button', {
+                    type: 'button', className: 'cdeck-scenario-btn cdeck-scenario-btn--danger',
+                    'data-asset': kind + '-confirm-delete', disabled: assetBusy,
+                    onClick: () => deleteFragmentPresetAsset(kind, selectedId),
+                  }, assetBusy ? h(Spinner, { size: 11 }) : h(TrashIcon, { size: 12 }),
+                    t('agentAssetConfirmDelete'))))
+            : null,
+          h('div', { className: 'cdeck-agentpreset-inline' },
+            h('input', {
+              id: 'cdeck-agentpreset-' + kind + '-preset-name', className: 'cdeck-scenario-input', type: 'text',
+              value: name, maxLength: 80, disabled: submitting || assetBusy,
+              placeholder: t('agentAssetNamePlaceholder'),
+              onChange: (event) => setName(event.target.value),
+            }),
+            h('button', {
+              type: 'button', id: 'cdeck-agentpreset-save-' + kind + '-preset', className: 'cdeck-scenario-btn',
+              disabled: submitting || assetBusy || name.trim().length === 0,
+              onClick: () => saveFragmentPresetFor(kind),
+            }, t(isTool ? 'agentSaveToolPreset' : 'agentSaveSkillPreset'))))
+      }
+
+      const renderPromptPresetBlock = () => {
+        const promptScenarios = scenarios.filter(scenario => (scenario.kind || 'full') === 'prompt')
+        const selected = promptScenarios.find(scenario => scenario.id === promptPresetId) || null
+        return h('div', { className: 'cdeck-agentpreset-asset-block' },
+          h('div', { className: 'cdeck-agentpreset-subtitle' }, t('agentPromptPresetsTitle')),
+          h('div', { className: 'cdeck-agentpreset-inline' },
+            h('select', {
+              id: 'cdeck-agentpreset-prompt-preset', className: 'cdeck-scenario-input', value: promptPresetId,
+              disabled: submitting, onChange: (event) => setPromptPresetId(event.target.value),
+            },
+              h('option', { value: '' }, t('agentPromptPresetSelectPlaceholder')),
+              promptScenarios.map(scenario => h('option', { key: scenario.id, value: scenario.id },
+                scenario.name || scenario.id))),
+            h('button', {
+              type: 'button', id: 'cdeck-agentpreset-load-prompt-preset', className: 'cdeck-scenario-btn',
+              disabled: submitting || selected === null,
+              onClick: () => {
+                if (selected !== null) applyScenarioPart(selected, 'prompt')
+              },
+            }, t('agentPromptPresetLoad'))),
+          h('div', { className: 'cdeck-agentpreset-inline' },
+            h('input', {
+              id: 'cdeck-agentpreset-prompt-preset-name', className: 'cdeck-scenario-input', type: 'text',
+              value: promptPresetName, maxLength: 80, disabled: submitting || assetBusy,
+              placeholder: t('agentPromptPresetNamePlaceholder'),
+              onChange: (event) => setPromptPresetName(event.target.value),
+            }),
+            h('button', {
+              type: 'button', id: 'cdeck-agentpreset-save-prompt-preset', className: 'cdeck-scenario-btn',
+              disabled: submitting || assetBusy || promptPresetName.trim().length === 0,
+              onClick: savePromptPresetFor,
+            }, t('agentSavePromptPreset'))))
+      }
+
+      const renderAssetsSection = () => h('section', { className: 'cdeck-agentpreset-section' },
+        h('div', { className: 'cdeck-agentpreset-section-title' }, t('agentAssetsSectionTitle')),
+        renderFragmentAssetBlock('tool'),
+        renderFragmentAssetBlock('skill'),
+        renderPromptPresetBlock())
+
+      const renderPromptSection = () => {
+        const selectedPromptScenario = scenarios.find(scenario => scenario.id === promptScenarioId) || null
+        const hasCurrentPrompt = workspace !== null && isPlainRecord(workspace.currentPrompt)
+        const orderEnabled = isPlainRecord(draft.prompt) && Array.isArray(draft.prompt.order)
+        return h('section', { className: 'cdeck-agentpreset-section' },
+          h('div', { className: 'cdeck-agentpreset-section-title' }, t('agentPromptSectionTitle')),
+          editing !== null
+            ? h('div', {
+                id: 'cdeck-agentpreset-edit-prompt-note', className: 'cdeck-scenario-form-hint',
+              }, t('agentManageEditPromptDefault'))
+            : null,
+          h('div', { className: 'cdeck-scenario-chips' },
+            h('span', { className: 'cdeck-scenario-chip' }, promptPolicySummary(t, draft.prompt)),
+            h('span', { className: 'cdeck-scenario-chip' },
+              t('agentPromptSourceLabel', { source: promptSourceLabel(t, promptSource) })),
+            h('span', { className: 'cdeck-scenario-chip' },
+              t(orderEnabled ? 'agentPromptOrderOn' : 'agentPromptOrderOff'))),
+          h('div', { className: 'cdeck-scenario-form-hint' }, t('agentPromptPolicyHint')),
+          h('div', { className: 'cdeck-agentpreset-actions' },
+            h('button', {
+              type: 'button', id: 'cdeck-agentpreset-use-current-prompt', className: 'cdeck-scenario-btn',
+              disabled: submitting || !hasCurrentPrompt, onClick: useCurrentPrompt,
+            }, t('agentUseCurrentPrompt')),
+            h('button', {
+              type: 'button', id: 'cdeck-agentpreset-clear-prompt', className: 'cdeck-scenario-btn',
+              disabled: submitting, onClick: clearPrompt,
+            }, t('agentClearPrompt'))),
+          h('div', { className: 'cdeck-agentpreset-inline' },
+            h('select', {
+              id: 'cdeck-agentpreset-prompt-scenario', className: 'cdeck-scenario-input', value: promptScenarioId,
+              disabled: submitting, onChange: (event) => setPromptScenarioId(event.target.value),
+            },
+              h('option', { value: '' }, t('agentPromptScenarioPlaceholder')),
+              scenarios.map(scenario => h('option', { key: scenario.id, value: scenario.id },
+                scenarioOptionLabel(t, scenario)))),
+            h('button', {
+              type: 'button', id: 'cdeck-agentpreset-load-scenario-prompt', className: 'cdeck-scenario-btn',
+              disabled: submitting || selectedPromptScenario === null,
+              onClick: () => {
+                if (selectedPromptScenario !== null) applyScenarioPart(selectedPromptScenario, 'prompt')
+              },
+            }, t('agentLoadScenarioPrompt'))))
+      }
+
+      const renderYamlSection = () => h('section', { className: 'cdeck-agentpreset-section' },
+        h('div', { className: 'cdeck-agentpreset-section-title' }, t('agentYamlSectionTitle')),
+        h('div', { className: 'cdeck-scenario-form-hint' }, t('agentYamlHint')),
+        h('div', { className: 'cdeck-agentpreset-actions' },
+          h('button', {
+            type: 'button', id: 'cdeck-agentpreset-yaml-toggle', className: 'cdeck-scenario-btn',
+            disabled: submitting || yamlLoading, onClick: openYaml,
+          }, yamlLoading ? h(Spinner, { size: 12 }) : null,
+            yamlOpen ? t('agentYamlHide') : t('agentYamlOpen'))),
+        yamlOpen
+          ? h('div', { className: 'cdeck-agentpreset-yaml' },
+              yamlLoading
+                ? h('div', { className: 'cdeck-agentpreset-loading', role: 'status' },
+                    h(Spinner, { size: 12 }), t('agentYamlLoading'))
+                : h(React.Fragment, null,
+                    h('textarea', {
+                      id: 'cdeck-agentpreset-yaml-text',
+                      className: 'cdeck-scenario-input cdeck-agentpreset-textarea cdeck-agentpreset-yaml-text',
+                      rows: 14, spellCheck: false, value: yamlText, disabled: yamlBusy,
+                      onChange: (event) => setYamlText(event.target.value),
+                    }),
+                    yamlError
+                      ? h('div', { role: 'alert', className: 'cdeck-scenario-error' },
+                          h('span', { className: 'cdeck-scenario-error-icon' }, h(AlertIcon, { size: 14 })),
+                          h('span', null, yamlError))
+                      : null,
+                    h('div', { className: 'cdeck-agentpreset-actions' },
+                      h('button', {
+                        type: 'button', className: 'cdeck-scenario-btn', disabled: yamlBusy,
+                        onClick: () => {
+                          setYamlOpen(false)
+                          setYamlError(null)
+                        },
+                      }, t('cancel')),
+                      h('button', {
+                        type: 'button', id: 'cdeck-agentpreset-yaml-apply',
+                        className: 'cdeck-scenario-btn cdeck-scenario-btn--primary', disabled: yamlBusy,
+                        onClick: applyYaml,
+                      }, yamlBusy ? h(Spinner, { size: 12 }) : null, t('agentYamlApply')))))
+          : null)
+
+      const renderSaveSection = () => {
+        const editMode = editing !== null
+        return h('section', { className: 'cdeck-agentpreset-section' },
+          h('div', { className: 'cdeck-agentpreset-section-title' },
+            t(editMode ? 'agentManageSaveSectionTitle' : 'agentSaveSectionTitle')),
+          h('div', { className: 'cdeck-scenario-form-hint' },
+            t(editMode ? 'agentManageSaveHint' : 'agentSaveHint')),
+          canInstall ? null : h('div', { className: 'cdeck-agentpreset-warning' },
+            h('div', { className: 'cdeck-agentpreset-warning-title' },
+              h(AlertIcon, { size: 13 }), t('agentInstallUnavailable'))),
+          h('div', { className: 'cdeck-agentpreset-actions' },
+            h('button', {
+              type: 'button', id: 'cdeck-agentpreset-save',
+              className: 'cdeck-scenario-btn cdeck-scenario-btn--primary',
+              disabled: submitting || canInstall !== true, onClick: savePreset,
+            }, submitting ? h(Spinner, { size: 12 }) : h(CheckIcon, { size: 13 }),
+              t(editMode ? 'agentManageSaveSubmit' : 'agentSaveSubmit'))))
+      }
+
+      const renderSourceChooser = () => {
+        const brokenOf = (preset) => typeof preset.broken === 'string' && preset.broken.length > 0
+        return h('section', { className: 'cdeck-agentpreset-section' },
+          h('div', { className: 'cdeck-agentpreset-section-title' }, t('agentSourceSectionTitle')),
+          h('div', { className: 'cdeck-scenario-form-hint' }, t('agentSourceSectionHint')),
+          h('div', { className: 'cdeck-agentpreset-source-actions' },
+            h('button', {
+              type: 'button', id: 'cdeck-agentpreset-source-blank',
+              className: 'cdeck-scenario-btn cdeck-scenario-btn--primary',
+              disabled: sourceBusy, onClick: () => chooseSource({ kind: 'blank' }),
+            }, sourceBusy ? h(Spinner, { size: 12 }) : h(PlusIcon, { size: 12 }), t('agentSourceBlank')),
+            h('button', {
+              type: 'button', id: 'cdeck-agentpreset-source-session', className: 'cdeck-scenario-btn',
+              disabled: sourceBusy || workspace.sessionAvailable !== true,
+              onClick: () => chooseSource({ kind: 'session' }),
+            }, t('agentSourceSession'))),
+          workspace.sessionAvailable !== true
+            ? h('div', { className: 'cdeck-scenario-form-hint' },
+                t('agentSourceSessionUnavailable', {
+                  message: typeof workspace.sessionError === 'string' && workspace.sessionError.length > 0
+                    ? workspace.sessionError
+                    : '—',
+                }))
+            : null,
+          sourceBusy
+            ? h('div', { className: 'cdeck-agentpreset-loading', role: 'status' },
+                h(Spinner, { size: 12 }), t('agentSourceBusy'))
+            : null,
+          h('div', { className: 'cdeck-agentpreset-source-preset' },
+            h('label', { className: 'cdeck-scenario-label', htmlFor: 'cdeck-agentpreset-source-preset' },
+              t('agentSourcePresetSelect')),
+            h('div', { className: 'cdeck-agentpreset-source-preset-row' },
+              h('select', {
+                id: 'cdeck-agentpreset-source-preset', className: 'cdeck-scenario-input',
+                value: sourcePresetId, disabled: sourceBusy,
+                onChange: (event) => setSourcePresetId(event.target.value),
+              },
+                h('option', { value: '' }, t('agentSourcePresetPlaceholder')),
+                presets.map(preset => h('option', {
+                  key: preset.id, value: preset.id, disabled: brokenOf(preset),
+                }, presetLabel(preset) + (brokenOf(preset) ? ' ' + t('agentSourcePresetBroken') : '')))),
+              h('button', {
+                type: 'button', id: 'cdeck-agentpreset-source-preset-copy', className: 'cdeck-scenario-btn',
+                disabled: sourceBusy || sourcePresetId.length === 0,
+                onClick: () => chooseSource({ kind: 'preset', presetId: sourcePresetId }),
+              }, t('agentSourcePresetCopy')))))
+      }
+
+      const renderResult = () => {
+        if (result && result.kind === 'edit') {
+          const restart = result.application === 'restart-required'
+          const inUse = restart && result.restartReason === 'preset-in-use'
+          const textKey = restart
+            ? (inUse ? 'agentManageSavedInUse' : 'agentManageSavedRestart')
+            : 'agentManageSavedApplied'
+          return h('div', { className: 'cdeck-agentpreset-body' },
+            h('section', {
+              className: 'cdeck-agentpreset-result', role: 'status',
+              'data-edit-result': restart ? 'restart-required' : 'applied',
+            },
+              h('div', { className: 'cdeck-agentpreset-result-title' },
+                h(CheckIcon, { size: 14 }),
+                t(restart ? 'agentManageSavedRestartTitle' : 'agentManageSavedTitle')),
+              h('div', { className: 'cdeck-agentpreset-result-text' },
+                t(textKey, {
+                  name: typeof result.name === 'string' ? result.name : '',
+                  id: typeof result.presetId === 'string' ? result.presetId : '',
+                  packageName: typeof result.packageName === 'string' ? result.packageName : '—',
+                  defaultToolCount: typeof result.defaultToolCount === 'number' ? result.defaultToolCount : 0,
+                  defaultSkillCount: typeof result.defaultSkillCount === 'number' ? result.defaultSkillCount : 0,
+                })),
+              Array.isArray(result.warnings) && result.warnings.length > 0
+                ? h('div', { className: 'cdeck-agentpreset-result-text' },
+                    t('agentPresetWarnings', { warnings: result.warnings.join(' · ') }))
+                : null),
+            h('div', { className: 'cdeck-agentpreset-actions' },
+              h('button', {
+                type: 'button', id: 'cdeck-agentpreset-manage-back',
+                className: 'cdeck-scenario-btn cdeck-scenario-btn--primary',
+                onClick: returnToManagement,
+              }, t('agentManageBack'))))
+        }
+        const restart = result.application === 'restart-required'
+        return h('div', { className: 'cdeck-agentpreset-body' },
+          h('section', { className: 'cdeck-agentpreset-result', role: 'status' },
+            h('div', { className: 'cdeck-agentpreset-result-title' },
+              h(CheckIcon, { size: 14 }), t('agentSaveSuccess')),
+            h('div', { className: 'cdeck-agentpreset-result-text' },
+              t(restart ? 'agentSaveRestart' : 'agentSaveApplied', {
+                name: typeof result.name === 'string' ? result.name : '',
+                id: typeof result.presetId === 'string' ? result.presetId : '',
+                packageName: typeof result.packageName === 'string' ? result.packageName : '—',
+                defaultToolCount: typeof result.defaultToolCount === 'number' ? result.defaultToolCount : 0,
+                defaultSkillCount: typeof result.defaultSkillCount === 'number' ? result.defaultSkillCount : 0,
+              })),
+            Array.isArray(result.warnings) && result.warnings.length > 0
+              ? h('div', { className: 'cdeck-agentpreset-result-text' },
+                  t('agentPresetWarnings', { warnings: result.warnings.join(' · ') }))
+              : null),
+          h('div', { className: 'cdeck-agentpreset-actions' },
+            h('button', {
+              type: 'button', id: 'cdeck-agentpreset-save-another',
+              className: 'cdeck-scenario-btn cdeck-scenario-btn--primary',
+              onClick: resetForAnother,
+            }, t('agentSaveAgain'))))
+      }
+
+      const renderEditor = () => {
+        const editMode = editing !== null
+        const sourceKind = isPlainRecord(draft.source) ? draft.source.kind : 'blank'
+        const sourceLabel = sourceKind === 'preset'
+          ? t('agentSourceKindPreset', { id: draft.source.presetId || '' })
+          : sourceKind === 'session' ? t('agentSourceKindSession') : t('agentSourceKindBlank')
+        return h(React.Fragment, null,
+          h('section', { className: 'cdeck-agentpreset-section cdeck-agentpreset-editor-head' },
+            h('div', { className: 'cdeck-agentpreset-editor-meta' },
+              editMode
+                ? h('span', { className: 'cdeck-scenario-chip' },
+                    t('agentManageEditChip', { id: editing.presetId }))
+                : h('span', { className: 'cdeck-scenario-chip' },
+                    t('agentSourceCurrent', { source: sourceLabel })),
+              h('span', { className: 'cdeck-scenario-chip' },
+                t('agentPromptSourceLabel', { source: promptSourceLabel(t, promptSource) }))),
+            h('button', {
+              type: 'button', id: 'cdeck-agentpreset-discard', className: 'cdeck-scenario-btn',
+              disabled: submitting, onClick: editMode ? returnToManagement : discardDraft,
+            }, t(editMode ? 'agentManageCancelEdit' : 'agentSourceDiscard'))),
+          sourceWarnings.length > 0
+            ? h('div', { className: 'cdeck-agentpreset-warning' },
+                h('div', { className: 'cdeck-agentpreset-warning-title' },
+                  h(AlertIcon, { size: 13 }), t(editMode ? 'agentManageWarnings' : 'agentSourceWarnings')),
+                h('ul', null, sourceWarnings.map((warning, index) => h('li', { key: index }, warning))))
+            : null,
+          editMode && editing.liveSessions > 0
+            ? h('div', { id: 'cdeck-agentpreset-edit-live-hint', className: 'cdeck-scenario-form-hint' },
+                t('agentManageEditLiveHint', { count: editing.liveSessions }))
+            : null,
+          canInstall
+            ? null
+            : h('div', { className: 'cdeck-agentpreset-warning' },
+                h('div', { className: 'cdeck-agentpreset-warning-title' },
+                  h(AlertIcon, { size: 13 }), t('agentInstallUnavailable'))),
+          h('section', { className: 'cdeck-agentpreset-section' },
+            h('div', { className: 'cdeck-agentpreset-section-title' }, t('agentBasicSectionTitle')),
+            h('div', { className: 'cdeck-agentpreset-field' },
+              h('label', { className: 'cdeck-scenario-label', htmlFor: 'cdeck-agentpreset-v2-id' },
+                t('agentPresetId')),
+              h('input', {
+                id: 'cdeck-agentpreset-v2-id', className: 'cdeck-scenario-input', type: 'text',
+                value: typeof draft.presetId === 'string' ? draft.presetId : '',
+                maxLength: 48, disabled: submitting || editMode, spellCheck: false, autoCapitalize: 'off',
+                placeholder: t('agentPresetIdPlaceholder'),
+                onChange: (event) => {
+                  if (editMode) return
+                  updateBasic('presetId', event.target.value)
+                },
+              })),
+            editMode
+              ? h('div', { className: 'cdeck-agentpreset-field' },
+                  h('label', { className: 'cdeck-scenario-label', htmlFor: 'cdeck-agentpreset-edit-package' },
+                    t('agentManagePackageName')),
+                  h('div', {
+                    id: 'cdeck-agentpreset-edit-package', className: 'cdeck-agentpreset-readonly',
+                  }, editing.packageName || '—'))
+              : null,
+            h('div', { className: 'cdeck-agentpreset-field' },
+              h('label', { className: 'cdeck-scenario-label', htmlFor: 'cdeck-agentpreset-v2-name' },
+                t('agentPresetName')),
+              h('input', {
+                id: 'cdeck-agentpreset-v2-name', className: 'cdeck-scenario-input', type: 'text',
+                value: typeof draft.name === 'string' ? draft.name : '',
+                maxLength: 80, disabled: submitting, placeholder: t('agentPresetNamePlaceholder'),
+                onChange: (event) => updateBasic('name', event.target.value),
+              })),
+            h('div', { className: 'cdeck-agentpreset-field' },
+              h('label', { className: 'cdeck-scenario-label', htmlFor: 'cdeck-agentpreset-v2-description' },
+                t('agentPresetDescription')),
+              h('input', {
+                id: 'cdeck-agentpreset-v2-description', className: 'cdeck-scenario-input', type: 'text',
+                value: typeof draft.description === 'string' ? draft.description : '',
+                maxLength: 400, disabled: submitting, placeholder: t('agentPresetDescriptionPlaceholder'),
+                onChange: (event) => updateBasic('description', event.target.value),
+              }))),
+          h('section', { className: 'cdeck-agentpreset-section' },
+            h('div', { className: 'cdeck-agentpreset-section-title' }, t('agentFeaturesSectionTitle')),
+            h('div', { className: 'cdeck-scenario-form-hint' }, t('agentFeaturesSectionHint')),
+            catalogCategories.map(renderCategory)),
+          h('section', { className: 'cdeck-agentpreset-section' },
+            h('div', { className: 'cdeck-agentpreset-section-title' }, t('agentWhitelistSectionTitle')),
+            h('div', { className: 'cdeck-scenario-form-hint' }, t('agentWhitelistHint')),
+            h('div', { className: 'cdeck-agentpreset-whitelist' },
+              renderWhitelistColumn('tool'),
+              renderWhitelistColumn('skill'))),
+          renderScenarioSection(),
+          renderAssetsSection(),
+          renderPromptSection(),
+          renderYamlSection(),
+          renderSaveSection())
+      }
+
+      const renderViewSwitch = () => h('div', {
+        className: 'cdeck-agentpreset-view-switch', role: 'tablist', 'aria-label': t('agentPaneTitle'),
+      },
+        h('button', {
+          type: 'button', role: 'tab', id: 'cdeck-agentpreset-view-create',
+          'aria-selected': agentView === 'create' ? 'true' : 'false',
+          className: 'cdeck-scenario-btn' + (agentView === 'create' ? ' cdeck-scenario-btn--primary' : ''),
+          disabled: submitting || managementAction !== null,
+          onClick: () => switchAgentView('create'),
+        }, t('agentViewCreate')),
+        h('button', {
+          type: 'button', role: 'tab', id: 'cdeck-agentpreset-view-manage',
+          'aria-selected': agentView === 'manage' ? 'true' : 'false',
+          className: 'cdeck-scenario-btn' + (agentView === 'manage' ? ' cdeck-scenario-btn--primary' : ''),
+          disabled: submitting || managementAction !== null,
+          onClick: () => switchAgentView('manage'),
+        }, t('agentViewManage')))
+
+      const renderManagedCard = (item) => {
+        const presetId = typeof item.presetId === 'string' ? item.presetId : ''
+        const legacy = item.legacy === true || item.format === 1
+        const isDefault = item.isDefault === true
+          || (typeof managementDefaultId === 'string' && managementDefaultId === presetId)
+        const cardBusy = submitting || managementAction !== null
+        const editBlocked = legacy || item.canEdit !== true
+        const deleteBlocked = item.canDelete !== true
+        const editReason = editBlocked ? editBlockedReasonText(t, item, canInstall) : null
+        const deleteReason = deleteBlocked ? deleteBlockedReasonText(t, item) : null
+        const editAction = managementAction === 'edit:' + presetId
+        const preflightAction = managementAction === 'preflight:' + presetId
+        const health = typeof item.health === 'string' ? item.health : 'unknown'
+        const liveSessions = Number(item.liveSessions) > 0 ? Number(item.liveSessions) : 0
+        const defaultToolCount = typeof item.defaultToolCount === 'number' ? item.defaultToolCount : 0
+        const defaultSkillCount = typeof item.defaultSkillCount === 'number' ? item.defaultSkillCount : 0
+        return h('article', {
+          key: presetId, className: 'cdeck-agentpreset-managed-card', 'data-managed-preset': presetId,
+        },
+          h('div', { className: 'cdeck-agentpreset-managed-head' },
+            h('div', { className: 'cdeck-agentpreset-managed-main' },
+              h('div', { className: 'cdeck-agentpreset-managed-name-row' },
+                h('div', { className: 'cdeck-agentpreset-managed-name' },
+                  typeof item.name === 'string' && item.name.length > 0 ? item.name : presetId),
+                isDefault
+                  ? h('span', { className: 'cdeck-scenario-chip' }, t('agentManageDefaultBadge'))
+                  : null,
+                legacy
+                  ? h('span', { className: 'cdeck-scenario-chip cdeck-scenario-chip--warn' },
+                      t('agentManageLegacyBadge'))
+                  : null),
+              h('div', { className: 'cdeck-agentpreset-managed-id' },
+                t('agentManageIdLine', { id: presetId })),
+              h('div', { className: 'cdeck-scenario-chips' },
+                h('span', {
+                  className: 'cdeck-scenario-chip' + (health === 'ok' ? '' : ' cdeck-scenario-chip--warn'),
+                }, healthLabelText(t, health)),
+                liveSessions > 0
+                  ? h('span', { className: 'cdeck-scenario-chip' },
+                      t('agentManageLiveSessions', { count: liveSessions }))
+                  : null),
+              h('div', { className: 'cdeck-agentpreset-managed-meta' },
+                t('agentManageDefaults', { tools: defaultToolCount, skills: defaultSkillCount })),
+              typeof item.broken === 'string' && item.broken.length > 0
+                ? h('div', { className: 'cdeck-scenario-form-hint' },
+                    t('agentManageBrokenReason', { message: item.broken }))
+                : null,
+              typeof item.pendingError === 'string' && item.pendingError.length > 0
+                ? h('div', { className: 'cdeck-scenario-form-hint' },
+                    t('agentManagePendingError', { message: item.pendingError }))
+                : null,
+              editReason !== null
+                ? h('div', {
+                    className: 'cdeck-scenario-form-hint', 'data-manage-edit-reason': presetId,
+                  }, editReason)
+                : null,
+              deleteReason !== null
+                ? h('div', {
+                    className: 'cdeck-scenario-form-hint', 'data-manage-delete-reason': presetId,
+                  }, deleteReason)
+                : null),
+            h('div', { className: 'cdeck-agentpreset-managed-actions' },
+              h('button', {
+                type: 'button', id: 'cdeck-agentpreset-manage-edit-' + presetId,
+                'data-manage-edit': presetId,
+                className: 'cdeck-scenario-btn',
+                disabled: cardBusy || editBlocked,
+                title: editReason || undefined,
+                onClick: () => startEdit(item),
+              }, editAction ? h(Spinner, { size: 12 }) : h(PencilIcon, { size: 12 }),
+                t('agentManageEdit')),
+              h('button', {
+                type: 'button', id: 'cdeck-agentpreset-manage-delete-' + presetId,
+                'data-manage-delete': presetId,
+                className: 'cdeck-scenario-btn cdeck-scenario-btn--delete',
+                disabled: cardBusy || deleteBlocked,
+                title: deleteReason || undefined,
+                onClick: () => requestDeletePreset(item),
+              }, preflightAction ? h(Spinner, { size: 12 }) : h(TrashIcon, { size: 12 }),
+                t('agentManageDelete')))))
+      }
+
+      const renderDeleteConfirm = () => {
+        if (!isPlainRecord(deletePreflight)) return null
+        const preflight = deletePreflight
+        const presetId = typeof preflight.presetId === 'string' ? preflight.presetId : ''
+        const name = typeof preflight.name === 'string' && preflight.name.length > 0
+          ? preflight.name
+          : (presetId || '—')
+        const canDelete = preflight.canDelete === true
+        const liveSessions = Number(preflight.liveSessions) > 0 ? Number(preflight.liveSessions) : 0
+        const referencedBy = Array.isArray(preflight.referencedBy)
+          ? preflight.referencedBy.filter(id => typeof id === 'string' && id.length > 0)
+          : []
+        const warnings = Array.isArray(preflight.warnings) ? preflight.warnings : []
+        const deleting = managementAction === 'delete:' + presetId
+        const reason = canDelete ? null : deleteBlockedReasonText(t, preflight)
+        return h('section', {
+          className: 'cdeck-agentpreset-section cdeck-agentpreset-delete-confirm',
+          id: 'cdeck-agentpreset-delete-confirm-panel',
+          role: 'group',
+          'aria-label': t('agentManageDeleteConfirmTitle', { name }),
+        },
+          h('div', { className: 'cdeck-agentpreset-result-title' },
+            h(AlertIcon, { size: 14 }), t('agentManageDeleteConfirmTitle', { name })),
+          h('div', { className: 'cdeck-agentpreset-delete-confirm-meta' },
+            h('div', { className: 'cdeck-agentpreset-managed-meta' },
+              t('agentManageDeleteConfirmName', { name, id: presetId || '—' })),
+            h('div', { className: 'cdeck-agentpreset-managed-meta' },
+              t('agentManageDeleteConfirmSessions', { count: liveSessions })),
+            h('div', { className: 'cdeck-agentpreset-managed-meta' },
+              referencedBy.length > 0
+                ? t('agentManageReferencedBy', { ids: referencedBy.join(', ') })
+                : t('agentManageNoReferences'))),
+          h('div', { className: 'cdeck-scenario-form-hint' }, t('agentManageDeleteConfirmWarn')),
+          warnings.length > 0
+            ? h('div', { className: 'cdeck-agentpreset-warning' },
+                h('div', { className: 'cdeck-agentpreset-warning-title' },
+                  h(AlertIcon, { size: 13 }), t('agentManageWarnings')),
+                h('ul', null, warnings.map((warning, index) => h('li', { key: index }, warning))))
+            : null,
+          canDelete
+            ? null
+            : h('div', {
+                className: 'cdeck-agentpreset-warning', id: 'cdeck-agentpreset-delete-blocked',
+              },
+                h('div', { className: 'cdeck-agentpreset-warning-title' },
+                  h(AlertIcon, { size: 13 }), reason)),
+          h('div', { className: 'cdeck-agentpreset-actions' },
+            h('button', {
+              type: 'button', id: 'cdeck-agentpreset-delete-cancel',
+              className: 'cdeck-scenario-btn', disabled: deleting,
+              onClick: () => { if (!deleting) setDeletePreflight(null) },
+            }, t('cancel')),
+            canDelete
+              ? h('button', {
+                  type: 'button', id: 'cdeck-agentpreset-delete-confirm',
+                  className: 'cdeck-scenario-btn cdeck-scenario-btn--danger',
+                  disabled: managementAction !== null || submitting,
+                  onClick: confirmDeletePreset,
+                }, deleting ? h(Spinner, { size: 12 }) : h(TrashIcon, { size: 12 }),
+                  t('agentManageDeleteConfirm'))
+              : null))
+      }
+
+      const renderDeleteResultPanel = () => {
+        if (!isPlainRecord(deleteResult)) return null
+        const restart = deleteResult.application === 'restart-required'
+        const presetId = typeof deleteResult.presetId === 'string' ? deleteResult.presetId : '—'
+        const packageName = typeof deleteResult.packageName === 'string' ? deleteResult.packageName : '—'
+        return h('section', {
+          className: 'cdeck-agentpreset-result', role: 'status',
+          'data-delete-result': restart ? 'restart-required' : 'applied',
+        },
+          h('div', { className: 'cdeck-agentpreset-result-title' },
+            h(CheckIcon, { size: 14 }),
+            t(restart ? 'agentManageDeleteRestartTitle' : 'agentManageDeleteAppliedTitle')),
+          h('div', { className: 'cdeck-agentpreset-result-text' },
+            t(restart ? 'agentManageDeleteRestart' : 'agentManageDeleteApplied', {
+              id: presetId, packageName,
+            })),
+          restart
+            ? h('div', { className: 'cdeck-agentpreset-result-text' },
+                t('agentManageDeleteRestartDetail', { id: presetId, packageName }))
+            : null,
+          Array.isArray(deleteResult.warnings) && deleteResult.warnings.length > 0
+            ? h('div', { className: 'cdeck-agentpreset-result-text' },
+                t('agentPresetWarnings', { warnings: deleteResult.warnings.join(' · ') }))
+            : null,
+          h('div', { className: 'cdeck-agentpreset-result-actions' },
+            h('button', {
+              type: 'button', id: 'cdeck-agentpreset-delete-dismiss', className: 'cdeck-scenario-btn',
+              onClick: () => setDeleteResult(null),
+            }, t('close'))))
+      }
+
+      const renderManagement = () => {
+        const busy = submitting || managementAction !== null || managementLoading
+        const preflightOpen = deletePreflight !== null
+        return h('div', { className: 'cdeck-agentpreset-management' },
+          h('section', { className: 'cdeck-agentpreset-section' },
+            h('div', { className: 'cdeck-agentpreset-section-title' }, t('agentViewManage')),
+            h('div', { className: 'cdeck-scenario-form-hint' }, t('agentManageHint')),
+            h('div', { className: 'cdeck-agentpreset-actions' },
+              h('button', {
+                type: 'button', id: 'cdeck-agentpreset-manage-refresh',
+                className: 'cdeck-scenario-btn', disabled: busy,
+                onClick: () => {
+                  setDeletePreflight(null)
+                  return loadManagement()
+                },
+              }, managementLoading ? h(Spinner, { size: 12 }) : h(RefreshIcon), t('refresh')))),
+          renderDeleteResultPanel(),
+          managementError !== null
+            ? h('div', { role: 'alert', className: 'cdeck-scenario-error' },
+                h('span', { className: 'cdeck-scenario-error-icon' },
+                  h(AlertIcon, { size: 14 })),
+                h('span', null, t('agentManageLoadFailed', { message: managementError })))
+            : null,
+          managementWarnings.length > 0
+            ? h('div', { className: 'cdeck-agentpreset-warning' },
+                h('div', { className: 'cdeck-agentpreset-warning-title' },
+                  h(AlertIcon, { size: 13 }), t('agentManageWarnings')),
+                h('ul', null, managementWarnings.map((warning, index) =>
+                  h('li', { key: index }, warning))))
+            : null,
+          managementAction !== null
+            ? h('div', { className: 'cdeck-agentpreset-loading', role: 'status' },
+                h(Spinner, { size: 12 }), t('agentManageBusy'))
+            : null,
+          preflightOpen ? renderDeleteConfirm() : null,
+          managementLoading
+            ? h('div', { className: 'cdeck-agentpreset-loading', role: 'status' },
+                h(Spinner, { size: 12 }), t('agentManageLoading'))
+            : null,
+          !managementLoading && managementLoaded && managed.length === 0 && managementError === null
+            ? h('div', { className: 'cdeck-scenario-empty' },
+                h('span', { className: 'cdeck-scenario-empty-icon' }, h(LayersIcon, { size: 25 })),
+                h('div', { className: 'cdeck-scenario-empty-title' }, t('agentManageEmptyTitle')),
+                h('div', { className: 'cdeck-scenario-empty-hint' }, t('agentManageEmptyHint')))
+            : null,
+          managed.length > 0
+            ? h('div', { className: 'cdeck-agentpreset-managed-list' }, managed.map(renderManagedCard))
+            : null)
+      }
+
+      let content = null
+      if (!sessionId) {
+        content = h('div', { style: S.empty }, t('noSession'))
+      } else if (loading && workspace === null) {
+        content = h('div', { className: 'cdeck-agentpreset-loading', role: 'status' },
+          h(Spinner, { size: 13 }), t('agentPaneLoading'))
+      } else if (loadError !== null && workspace === null) {
+        content = h('div', { className: 'cdeck-agentpreset-section' },
+          h('div', { role: 'alert', className: 'cdeck-scenario-error' },
+            h('span', { className: 'cdeck-scenario-error-icon' }, h(AlertIcon, { size: 14 })),
+            h('span', null, t('agentPaneLoadFailed', { message: loadError }))),
+          h('div', { className: 'cdeck-agentpreset-actions' },
+            h('button', {
+              type: 'button', className: 'cdeck-scenario-btn', disabled: loading, onClick: retryLoad,
+            }, loading ? h(Spinner, { size: 12 }) : h(RefreshIcon), t('retry'))))
+      } else if (workspace === null) {
+        content = h('div', { className: 'cdeck-agentpreset-loading', role: 'status' },
+          h(Spinner, { size: 13 }), t('agentPaneLoading'))
+      } else if (workspace.available === false) {
+        content = h('div', { className: 'cdeck-agentpreset-section' },
+          h('div', { className: 'cdeck-agentpreset-section-title' }, t('agentPaneUnavailable')),
+          h('div', { role: 'alert', className: 'cdeck-scenario-error' },
+            h('span', { className: 'cdeck-scenario-error-icon' }, h(AlertIcon, { size: 14 })),
+            h('span', null, agentPresetReasonText(t, workspace))),
+          h('div', { className: 'cdeck-agentpreset-actions' },
+            h('button', {
+              type: 'button', className: 'cdeck-scenario-btn', disabled: loading, onClick: retryLoad,
+            }, h(RefreshIcon), t('retry'))))
+      } else if (editing !== null && draft !== null && result !== null) {
+        content = renderResult()
+      } else if (editing !== null && draft !== null) {
+        content = renderEditor()
+      } else if (agentView === 'manage') {
+        content = renderManagement()
+      } else if (result !== null) {
+        content = renderResult()
+      } else if (draft === null) {
+        content = renderSourceChooser()
+      } else {
+        content = renderEditor()
+      }
+
+      const errorBar = error === null
+        ? null
+        : h('div', { role: 'alert', className: 'cdeck-scenario-error' },
+            h('span', { className: 'cdeck-scenario-error-icon' }, h(AlertIcon, { size: 14 })),
+            h('span', null, error))
+      const noticeBar = notice === null
+        ? null
+        : h('div', { role: 'status', className: 'cdeck-agentpreset-notice' },
+            h(CheckIcon, { size: 13 }), h('span', null, notice))
+
+      const editMode = editing !== null
+      const showViewSwitch = workspace !== null && workspace.available !== false
+        && editing === null && result === null
+      const paneTitle = editMode ? t('agentManageEditTitle') : t('agentPaneTitle')
+      const paneHint = editMode
+        ? t('agentManageEditHint', {
+            name: draft && typeof draft.name === 'string' && draft.name.length > 0
+              ? draft.name
+              : editing.presetId,
+            id: editing.presetId,
+          })
+        : t('agentPaneHint')
+
+      return h('div', { className: 'cdeck-agentpreset-pane' },
+        h('div', { className: 'cdeck-agentpreset-pane-head' },
+          h('div', { className: 'cdeck-agentpreset-pane-title' }, paneTitle),
+          h('div', { className: 'cdeck-agentpreset-pane-hint' }, paneHint)),
+        showViewSwitch ? renderViewSwitch() : null,
+        errorBar,
+        noticeBar,
+        content)
     }
 
     // ------------------------------------------------------------------ tab body
@@ -3561,6 +6757,7 @@ select.cdeck-input { cursor: pointer; }
               { key: 'skills', label: t('tabSkills'), count: effectiveSkills + '/' + (viewSnap.skills.items || []).length },
               { key: 'prompt', label: t('tabPrompt'), count: null },
               { key: 'scenarios', label: t('tabScenarios'), count: scenarioCount > 0 ? String(scenarioCount) : null },
+              { key: 'agent', label: t('tabAgent'), count: null },
               { key: 'preview', label: t('tabPreview'), count: null },
             ]
             return h('div', { style: S.tabs, role: 'tablist', 'aria-label': t('title') },
@@ -3609,6 +6806,8 @@ select.cdeck-input { cursor: pointer; }
         })
       } else if (tab === 'scenarios') {
         bodyContent = h(ScenariosPane, { t, snap: viewSnap, sessionId, call, run, busy })
+      } else if (tab === 'agent') {
+        bodyContent = h(AgentPane, { t, sessionId, call })
       } else {
         bodyContent = h(PreviewPane, { t, snap: viewSnap })
       }

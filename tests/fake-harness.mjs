@@ -126,18 +126,41 @@ function makeAgent(ctx, options) {
   const toolsDefs = ctx._toolDefs
   const toolState = new Map()
   const restrictions = new Set()
+  const guards = new Set()
+  const visibleTools = () => [...toolsDefs].filter((def) => {
+    for (const entry of restrictions) {
+      if (entry.deny?.has(def.name)) return false
+      if (entry.allow !== undefined && !entry.allow.has(def.name)) return false
+    }
+    return true
+  })
   const toolsScoped = {
     getAll: (scope) => {
       if (scope === undefined) return [...toolsDefs]
       if (scope !== agent) throw new Error('fake tools getAll received an unexpected scope')
-      return [...toolsDefs].filter(def => ![...restrictions].some(entry => entry.has(def.name)))
+      return visibleTools()
     },
     restrict: (filter) => {
-      if (!Array.isArray(filter.deny)) throw new Error('fake tools.restrict only supports deny')
-      const names = [...filter.deny]
-      const entry = new Set(names)
+      if (!Array.isArray(filter.deny) && !Array.isArray(filter.allow)) {
+        throw new Error('fake tools.restrict requires deny or allow')
+      }
+      if (Array.isArray(filter.allow)) {
+        const known = new Set(toolsDefs.map(def => def.name))
+        const unknown = filter.allow.filter(name => !known.has(name))
+        if (unknown.length > 0) {
+          throw new Error(`tools.restrict() names unknown inherited tool${unknown.length > 1 ? 's' : ''} ${unknown.map(name => `"${name}"`).join(', ')}; known inherited tools: ${[...known].sort().join(', ')}`)
+        }
+      }
+      const entry = {
+        ...(Array.isArray(filter.deny) ? { deny: new Set(filter.deny) } : {}),
+        ...(Array.isArray(filter.allow) ? { allow: new Set(filter.allow) } : {}),
+      }
       restrictions.add(entry)
       return () => restrictions.delete(entry)
+    },
+    guard: (guard) => {
+      guards.add(guard)
+      return () => guards.delete(guard)
     },
   }
   const skillsBase = ctx._skillDefs
@@ -173,6 +196,7 @@ function makeAgent(ctx, options) {
   const toolsScopedForCtx = {
     getAll: (scope) => toolsScoped.getAll(scope),
     restrict: (filter) => toolsScoped.restrict(filter),
+    guard: (guard) => toolsScoped.guard(guard),
   }
   const sections = []
   const baseSections = ctx._baseSections
@@ -338,7 +362,27 @@ export async function createHarness(options = {}) {
     get: (service) => {
       if (service === 'tools') {
         return {
-          getAll: (scope) => scope === undefined ? [...toolDefs] : scope.ctx.get('tools').getAll(scope),
+          getAll: (scope) => {
+            if (scope === undefined) return [...toolDefs]
+            if (scope !== null && typeof scope === 'object' && Array.isArray(scope._probeTools)) return [...scope._probeTools]
+            if (scope !== null && typeof scope === 'object' && scope.ctx !== undefined) return scope.ctx.get('tools').getAll(scope)
+            return [...toolDefs]
+          },
+        }
+      }
+      if (service === 'skills') {
+        return {
+          snapshot: async (options = {}) => {
+            const scope = options?.scope
+            if (scope !== null && typeof scope === 'object' && Array.isArray(scope._probeSkills)) {
+              return { skills: scope._probeSkills.map(skill => ({ ...skill })), complete: true }
+            }
+            return {
+              skills: skillDefs.map(skill => ({ ...skill })),
+              complete: true,
+            }
+          },
+          register: () => () => {},
         }
       }
       if (service === 'sessionProjections') return collection(sessionProjections)
@@ -371,9 +415,31 @@ export async function createHarness(options = {}) {
     if (service === 'sessionProjections') return sessionProjections
     if (service === 'tools') {
       return {
-        getAll: (scope) => scope === undefined ? [...toolDefs] : scope.ctx.get('tools').getAll(scope),
+        getAll: (scope) => {
+          if (scope === undefined) return [...toolDefs]
+          if (scope !== null && typeof scope === 'object' && Array.isArray(scope._probeTools)) return [...scope._probeTools]
+          if (scope !== null && typeof scope === 'object' && scope.ctx !== undefined) return scope.ctx.get('tools').getAll(scope)
+          return [...toolDefs]
+        },
       }
     }
+    if (service === 'skills') {
+      return {
+        snapshot: async (options = {}) => {
+          const scope = options?.scope
+          if (scope !== null && typeof scope === 'object' && Array.isArray(scope._probeSkills)) {
+            return { skills: scope._probeSkills.map(skill => ({ ...skill })), complete: true }
+          }
+          return { skills: skillDefs.map(skill => ({ ...skill })), complete: true }
+        },
+        register: () => () => {},
+      }
+    }
+    if (service === 'agentPresets') return options.agentPresets
+    if (service === 'pluginManager') return options.pluginManager
+    if (service === 'hmr') return options.hmr === true ? {} : undefined
+    if (service === 'agents') return ctx.agents
+    if (service === 'storageDomain') return ctx.storageDomain
     return undefined
   }
 
@@ -382,7 +448,7 @@ export async function createHarness(options = {}) {
   if (!storage.globals.has('context_deck') && options.seedDefaults !== true) {
     storage.globals.set('context_deck', { groups: [], seeded: true })
   }
-  const host = new ContextDeckHost(ctx)
+  const host = new ContextDeckHost(ctx, options.hostOptions)
   await host.start()
   const call = async (method, payload) => {
     if (ctx._rpc === null) throw new Error('no RPC channel')

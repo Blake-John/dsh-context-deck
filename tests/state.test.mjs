@@ -4,7 +4,8 @@ import {
   BUILTIN_GROUPS, createRecord, cloneConfig, normalizeRecord, normalizeGroups, normalizeScenarios, desiredConfig,
   setToolEnabled, setSkillEnabled, setSectionOverride, setSectionDisabled, clearSection,
   upsertCustomSection, removeCustomSection, groupState, sameConfig, emptyConfig,
-  addPromptOrderItem, removePromptOrderItem, setPromptOrder,
+  addPromptOrderItem, removePromptOrderItem, setPromptOrder, normalizePresetAssets,
+  normalizePresetMaintenance,
 } from '../lib/state.js'
 
 test('empty record starts in natural-on mode', () => {
@@ -123,6 +124,94 @@ test('saved scenarios normalize their control config and reject invalid lists', 
   assert.throws(() => normalizeScenarios([
     { id: 's1', name: 'One', config: {} },
     { id: 's1', name: 'Two', config: {} },
+  ]), /duplicate id/)
+})
+
+test('prompt-only scenarios, record baselines, and reusable preset assets normalize', () => {
+  const prompt = { overrides: { core: { text: 'Focus.', interpolate: false } }, disabled: ['tail'], custom: [], order: null }
+  const [scenario] = normalizeScenarios([{
+    id: 'prompt-1',
+    name: 'Focus prompt',
+    kind: 'prompt',
+    boundPresetId: 'deck-focus',
+    config: { disabledTools: [], disabledSkills: [], prompt },
+  }])
+  assert.equal(scenario.kind, 'prompt')
+  assert.equal(scenario.boundPresetId, 'deck-focus')
+  assert.equal(scenario.config.prompt.overrides.core.text, 'Focus.')
+  assert.throws(() => normalizeScenarios([{
+    id: 'bad-prompt',
+    name: 'Bad prompt',
+    kind: 'prompt',
+    config: { disabledTools: ['write'], disabledSkills: [], prompt },
+  }]), /must not declare disabled tools or skills/)
+  assert.throws(() => normalizeScenarios([{
+    id: 'bad-bound',
+    name: 'Bad bound',
+    kind: 'full',
+    boundPresetId: 'deck-focus',
+    config: { disabledTools: [], disabledSkills: [], prompt },
+  }]), /only valid for prompt scenarios/)
+
+  const record = normalizeRecord({
+    timing: 'next-step',
+    active: { disabledTools: [], disabledSkills: [], prompt },
+    pending: null,
+    presetBaseline: {
+      presetId: 'deck-focus', scenarioId: 'prompt-1',
+      disabledTools: ['write'], disabledSkills: ['beta'], prompt,
+    },
+  })
+  assert.equal(record.presetBaseline.presetId, 'deck-focus')
+  assert.equal(record.presetBaseline.scenarioId, 'prompt-1')
+  assert.deepEqual(record.presetBaseline.disabledTools, ['write'])
+  assert.deepEqual(record.presetBaseline.disabledSkills, ['beta'])
+  assert.equal(record.presetBaseline.prompt.overrides.core.text, 'Focus.')
+
+  const assets = normalizePresetAssets({
+    toolPresets: [{ id: 'tool-preset-1', name: 'Read only', members: ['write', 'read', 'read'] }],
+    skillPresets: [{ id: 'skill-preset-1', name: 'Core', members: ['alpha'] }],
+  })
+  assert.deepEqual(assets.toolPresets[0].members, ['read', 'write'])
+  assert.deepEqual(assets.skillPresets[0].members, ['alpha'])
+  assert.throws(() => normalizePresetAssets({
+    toolPresets: [
+      { id: 'tool-preset-1', name: 'One', members: [] },
+      { id: 'tool-preset-2', name: 'one', members: [] },
+    ],
+  }), /duplicate name/)
+})
+
+test('pending preset maintenance records validate updates, legacy prompt updates, and deletions', () => {
+  const prompt = { overrides: { core: { text: 'Staged.', interpolate: false } }, disabled: [], custom: [], order: null }
+  const records = normalizePresetMaintenance([
+    {
+      id: 'prompt-update:deck-a', kind: 'prompt-update', presetId: 'deck-a',
+      packageName: 'dsh-context-deck-preset-deck-a',
+      promptScenarioId: 'scenario-12345678', scenarioName: 'Deck A',
+      prompt, create: true, createdAt: '2026-12-17T00:00:00.000Z',
+    },
+    {
+      id: 'delete:deck-b', kind: 'delete', presetId: 'deck-b',
+      packageName: 'dsh-context-deck-preset-deck-b', lastError: 'waiting for manager',
+    },
+    {
+      id: 'update:deck-c', kind: 'update', presetId: 'deck-c',
+      packageName: 'dsh-context-deck-preset-deck-c', createdAt: '2026-12-17T00:00:00.000Z',
+    },
+  ])
+  assert.equal(records.length, 3)
+  assert.equal(records[0].prompt.overrides.core.text, 'Staged.')
+  assert.equal(records[0].create, true)
+  assert.equal(records[1].kind, 'delete')
+  assert.equal(records[1].lastError, 'waiting for manager')
+  assert.equal(records[2].kind, 'update')
+  assert.throws(() => normalizePresetMaintenance([
+    { id: 'x', kind: 'delete', presetId: 'deck-a' },
+  ]), /packageName must be a non-empty string/)
+  assert.throws(() => normalizePresetMaintenance([
+    { id: 'x', kind: 'prompt-update', presetId: 'deck-a', packageName: 'pkg', promptScenarioId: 's', scenarioName: 'S', prompt },
+    { id: 'x', kind: 'delete', presetId: 'deck-b', packageName: 'pkg2' },
   ]), /duplicate id/)
 })
 
