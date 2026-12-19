@@ -253,110 +253,18 @@ test('preset bundle storage resolves profile coordinates without trusting relati
   assert.equal(resolvePresetStoreRoot({ DSH_HOME: 'relative', DSH_PROFILE: 'web' }), undefined)
 })
 
-test('preset runtime applies tool masks to matching agents and layers prompt controls', async () => {
-  const snapshot = createPresetSnapshot({
-    presetId: 'review-demo',
-    config: baseConfig(),
-    includeSkills: true,
-    skillCache: { beta: { description: 'Beta' } },
-    guidanceSections: ['tool:read'],
-  })
-  const listeners = new Map()
-  const sections = []
-  const skillRegistrations = []
-  const cleanups = []
-  const agents = new Map()
-  const on = (name, fn) => {
-    const list = listeners.get(name) ?? []
-    list.push(fn)
-    listeners.set(name, list)
-    return () => {
-      listeners.set(name, (listeners.get(name) ?? []).filter(item => item !== fn))
-    }
-  }
-  const skills = {
-    register: (skill) => {
-      skillRegistrations.push(skill)
-      return () => {}
-    },
-  }
+
+
+test('legacy preset rows no longer mount the removed runtime allowlist', () => {
+  let listeners = 0
+  let services = 0
   const ctx = {
     logger: { warn() {} },
-    agents: {
-      list: () => [...agents.values()],
-      get: id => agents.get(id),
-    },
-    agentPresets: { composedPreset: agentCtx => agentCtx.presetId ?? null },
-    systemPrompt: {
-      section: (definition) => {
-        sections.push(definition)
-        return () => {}
-      },
-    },
-    on,
-    effect: (fn) => {
-      const cleanup = fn()
-      if (typeof cleanup === 'function') cleanups.push(cleanup)
-      return cleanup
-    },
-    inject: (_deps, callback) => callback(ctx),
-    get: (service) => service === 'skills' ? skills : undefined,
+    on: () => { listeners += 1; return () => {} },
+    inject: () => { throw new Error('legacy runtime should not inject') },
+    get: () => { services += 1; return undefined },
   }
-  const emit = async (name, ...args) => {
-    for (const listener of [...(listeners.get(name) ?? [])]) await listener(...args)
-  }
-  const makeAgent = (id, presetId) => {
-    const restrictions = []
-    const agentCtx = {
-      presetId,
-      get: (service) => {
-        if (service !== 'tools') return undefined
-        return {
-          restrict: (filter) => {
-            restrictions.push(filter)
-            return () => { restrictions.push('disposed') }
-          },
-        }
-      },
-    }
-    return { id, session: { id }, ctx: agentCtx, restrictions }
-  }
-
-  applyPreset(ctx, { snapshot: JSON.stringify(snapshot) })
-  assert.equal(sections.length, 1)
-  assert.equal(sections[0].name, 'context-deck.custom.rule-1')
-  assert.equal(skillRegistrations[0].name, 'beta')
-
-  const matching = makeAgent('matching', 'review-demo')
-  const other = makeAgent('other', 'plain')
-  agents.set(matching.id, matching)
-  agents.set(other.id, other)
-  await emit('agent/created', { agent: matching }, {})
-  await emit('agent/created', { agent: other }, {})
-  assert.deepEqual(matching.restrictions, [{ deny: ['bash', 'write'] }])
-  assert.deepEqual(other.restrictions, [])
-
-  let promptListener
-  for (const listener of listeners.get('system-prompt/assemble') ?? []) promptListener = listener
-  assert.ok(promptListener)
-  const baseSections = [
-    { name: 'tail', order: 10200, text: 'Tail.' },
-    { name: 'core', order: 0, text: 'Core.' },
-  ]
-  const transformed = await promptListener({ sections: baseSections }, {}, async () => ({ sections: baseSections }))
-  assert.equal(transformed.sections.find(section => section.name === 'tail').text, '')
-  assert.equal(transformed.sections.find(section => section.name === 'core').text, 'Custom {{who}}')
-
-  matching.ctx.presetId = 'plain'
-  await emit('session/event', matching.session, { type: 'agent-preset/selected' })
-  assert.equal(matching.restrictions.at(-1), 'disposed')
-
-  const newMatching = makeAgent('matching-2', 'review-demo')
-  agents.set(newMatching.id, newMatching)
-  await emit('session/event', newMatching.session, { type: 'agent-preset/selected' })
-  assert.deepEqual(newMatching.restrictions, [{ deny: ['bash', 'write'] }])
-  agents.delete(newMatching.id)
-  await emit('agent/disposed', { agent: newMatching }, {})
-  assert.equal(newMatching.restrictions.at(-1), 'disposed')
-  for (const cleanup of cleanups) cleanup()
+  applyPreset(ctx, { snapshot: JSON.stringify(createPresetSnapshot({ presetId: 'review-demo', config: baseConfig() })) })
+  assert.equal(listeners, 0)
+  assert.equal(services, 0)
 })

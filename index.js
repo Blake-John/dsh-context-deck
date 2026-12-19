@@ -21,16 +21,19 @@ import { arrangeCustomOrder, initialBlockOrder } from './lib/order.js'
 import { PRESET_CATALOG } from './lib/preset-catalog.js'
 import {
   buildPresetBundleFiles, composePresetControls, createPresetSnapshot, presetConfigCounts,
-  validatePresetId, validatePresetName, normalizePresetDescription,
+  validatePresetId, validatePresetName, normalizePresetDescription, normalizeGeneratedScenario,
 } from './lib/agent-preset.js'
 import {
   discardGeneratedPresetBackup, listGeneratedPresets, presetStoreRootForProfile, readGeneratedPreset,
-  readGeneratedPresetRecord, readGeneratedPresetV2, removeGeneratedPreset, replaceGeneratedPresetV2,
+  readGeneratedPresetRecord, readGeneratedPresetV2, readGeneratedPresetV3, removeGeneratedPreset,
+  replaceGeneratedPresetV2, replaceGeneratedPresetV3,
   resolvePresetStoreRoot, restoreGeneratedPresetV2, writeGeneratedPreset, writeGeneratedPresetV2,
+  writeGeneratedPresetV3,
 } from './lib/agent-preset-store.js'
 import {
   buildPresetBundleV2Files, extractPresetControls, normalizePresetDraft, parseCompositionYaml, serializeComposition,
 } from './lib/preset-v2.js'
+import { buildPresetBundleV3Files, readNativeAllowFromPlugins, readScenarioFromPatch } from './lib/preset-v3.js'
 import { parseEntryYaml, stringifyEntryYaml } from './lib/entry-yaml.js'
 import { PRESET_CONTROL_VERSION, normalizeAllowedList } from './lib/agent-preset.js'
 
@@ -983,12 +986,30 @@ class ContextDeckHost {
     } catch {
       return null
     }
-    if (record === undefined || record.format !== 2) return null
+    if (record === undefined || (record.format !== 2 && record.format !== 3)) return null
+    if (record.format === 3) {
+      const scenario = readScenarioFromPatch(record.patchYaml, presetId)
+      return {
+        allowedTools: record.draft !== null
+          ? [...record.draft.allowedTools]
+          : normalizeAllowedList(record.metadata.allowedTools ?? [], 'allowedTools'),
+        allowedSkills: record.draft !== null
+          ? [...record.draft.allowedSkills]
+          : normalizeAllowedList(record.metadata.allowedSkills ?? [], 'allowedSkills'),
+        prompt: normalizePromptConfig(structuredClone(
+          scenario?.prompt ?? record.draft?.prompt ?? emptyPromptConfig(),
+        )),
+        disabledTools: scenario?.disabledTools ?? record.draft?.disabledTools ?? [],
+        disabledSkills: scenario?.disabledSkills ?? record.draft?.disabledSkills ?? [],
+      }
+    }
     if (record.draft !== null) {
       return {
         allowedTools: [...record.draft.allowedTools],
         allowedSkills: [...record.draft.allowedSkills],
         prompt: structuredClone(record.draft.prompt),
+        disabledTools: record.draft.disabledTools ?? [],
+        disabledSkills: record.draft.disabledSkills ?? [],
       }
     }
     const scenario = this.promptScenarioForPreset(presetId)
@@ -998,6 +1019,8 @@ class ContextDeckHost {
       prompt: scenario === undefined
         ? emptyPromptConfig()
         : normalizePromptConfig(structuredClone(scenario.config.prompt)),
+      disabledTools: [],
+      disabledSkills: [],
     }
   }
 
@@ -1033,8 +1056,8 @@ class ContextDeckHost {
     return {
       presetId,
       scenarioId: null,
-      disabledTools: [],
-      disabledSkills: [],
+      disabledTools: [...defaults.disabledTools],
+      disabledSkills: [...defaults.disabledSkills],
       prompt: normalizePromptConfig(structuredClone(defaults.prompt)),
     }
   }
@@ -1704,6 +1727,61 @@ class ContextDeckHost {
     return [...names]
   }
 
+  /**
+   * Best-effort universe used to materialize the static V3 skill snapshot.
+   * Native `tool-skill.excludedSkills` is computed at generation time; new
+   * skills are picked up by saving/refreshing the preset again.
+   */
+  async knownSkillUniverse(extra = []) {
+    const names = new Set(extra)
+    const skills = this.ctx.get('skills')
+    if (skills !== undefined) {
+      try {
+        const listed = typeof skills.list === 'function'
+          ? await skills.list({})
+          : (await skills.snapshot({}))?.skills ?? []
+        for (const skill of listed) {
+          if (typeof skill?.name === 'string' && skill.name.length > 0) names.add(skill.name)
+        }
+      } catch { /* catalog unavailable */ }
+    }
+    for (const controller of this.controllers.values()) {
+      try {
+        const snapshot = await controller.skillSnapshot()
+        for (const skill of snapshot?.skills ?? []) {
+          if (typeof skill?.name === 'string' && skill.name.length > 0) names.add(skill.name)
+        }
+      } catch { /* session may be disposing */ }
+    }
+    try {
+      const root = this.presetStoreRoot()
+      if (typeof root === 'string' && root.length > 0) {
+        for (const item of await listGeneratedPresets(root)) {
+          for (const name of item.record?.draft?.allowedSkills ?? []) names.add(name)
+        }
+      }
+    } catch { /* generated preset storage unavailable */ }
+    return names
+  }
+
+  async excludedSkillsForDraft(draft) {
+    const allowed = new Set(draft.allowedSkills)
+    const universe = await this.knownSkillUniverse(draft.allowedSkills)
+    const walk = (entries) => {
+      if (!Array.isArray(entries)) return
+      for (const entry of entries) {
+        if (entry?.name === '@deepseek-ai/dsh-tool-skill' && Array.isArray(entry.config?.excludedSkills)) {
+          for (const name of entry.config.excludedSkills) {
+            if (typeof name === 'string' && name.length > 0) universe.add(name)
+          }
+        }
+        if (Array.isArray(entry?.config)) walk(entry.config)
+      }
+    }
+    walk(draft.plugins)
+    return [...universe].filter(name => !allowed.has(name)).sort((a, b) => a.localeCompare(b))
+  }
+
   uniqueScenarioNameIn(scenarios, baseName) {
     const base = (typeof baseName === 'string' && baseName.trim().length > 0 ? baseName.trim() : 'Agent').slice(0, 80)
     const taken = new Set(scenarios.map(item => item.name.toLocaleLowerCase()))
@@ -1765,6 +1843,7 @@ class ContextDeckHost {
       kind: scenario.kind ?? 'full',
       ...(scenario.boundPresetId === undefined ? {} : { boundPresetId: scenario.boundPresetId }),
       config: cloneConfig(scenario.config),
+      ...(scenario.template === undefined ? {} : { template: structuredClone(scenario.template) }),
       ...(scenario.createdAt === undefined ? {} : { createdAt: scenario.createdAt }),
       ...(scenario.updatedAt === undefined ? {} : { updatedAt: scenario.updatedAt }),
     }))
@@ -1838,6 +1917,8 @@ class ContextDeckHost {
     const warnings = [...probe.warnings]
     let allowedTools
     let allowedSkills
+    let disabledTools = []
+    let disabledSkills = []
     let prompt = emptyPromptConfig()
     let promptSource = 'empty'
     const generated = await this.generatedPresetDefaults(sourceId, { fresh: true })
@@ -1861,6 +1942,13 @@ class ContextDeckHost {
       allowedSkills = probe.skills.filter(name => !control.disabledSkills.includes(name))
       prompt = normalizePromptConfig(control.prompt)
       promptSource = 'legacy-snapshot'
+    } else if (generated !== null) {
+      allowedTools = [...generated.allowedTools]
+      allowedSkills = [...generated.allowedSkills]
+      disabledTools = [...(generated.disabledTools ?? [])]
+      disabledSkills = [...(generated.disabledSkills ?? [])]
+      prompt = normalizePromptConfig(structuredClone(generated.prompt))
+      promptSource = 'preset-default'
     } else {
       allowedTools = probe.tools.filter(name => name !== 'run_code')
       allowedSkills = probe.skills
@@ -1882,6 +1970,8 @@ class ContextDeckHost {
         plugins: extracted.plugins,
         allowedTools: sortedStrings(allowedTools),
         allowedSkills: sortedStrings(allowedSkills),
+        disabledTools: sortedStrings(disabledTools),
+        disabledSkills: sortedStrings(disabledSkills),
         prompt,
         source: { kind: 'preset', presetId: sourceId },
       },
@@ -2210,7 +2300,7 @@ class ContextDeckHost {
       const name = (preferDraft ? draft?.name : row?.name) ?? row?.name ?? draft?.name ?? presetId
       const description = (preferDraft ? draft?.description : row?.description) ?? row?.description ?? draft?.description ?? ''
       const pendingDelete = pending?.kind === 'delete'
-      const canEdit = format === 2 && row !== undefined && canManageBundles && !pendingDelete
+      const canEdit = (format === 2 || format === 3) && row !== undefined && canManageBundles && !pendingDelete
       const canDelete = canManageBundles && !isDefault && !pendingDelete
       const health = pendingDelete
         ? 'pending-delete'
@@ -2304,7 +2394,7 @@ class ContextDeckHost {
     const presetId = text(body.presetId, 'presetId', { max: 200 })
     return await this.withPresetLock(presetId, async () => {
       const { root, record } = await this.loadManagedPreset(presetId)
-      if (record.format !== 2) fail('PRESET_NOT_EDITABLE', 'Legacy generated presets are read-only; delete it or copy it into a V2 preset')
+      if (record.format !== 2 && record.format !== 3) fail('PRESET_NOT_EDITABLE', 'Legacy generated presets are read-only; delete it or copy it into a new preset')
       const pendingItems = this.maintenance.filter(item => item.presetId === presetId)
       if (pendingItems.some(item => item.kind === 'delete')) {
         fail('PRESET_DELETE_PENDING', 'This preset is waiting for a restart to finish deletion')
@@ -2343,17 +2433,24 @@ class ContextDeckHost {
           if (parsed !== undefined && !Array.isArray(parsed)) throw new Error('composition is not a plugin list')
           const extracted = extractPresetControls(parsed ?? [])
           const control = extracted.controls.find(item => item.version === PRESET_CONTROL_VERSION) ?? extracted.controls[0]
+          const scenarioRaw = extracted.scenarios.length > 0
+            ? extracted.scenarios[extracted.scenarios.length - 1]
+            : undefined
+          const scenario = scenarioRaw === undefined ? undefined : normalizeGeneratedScenario(scenarioRaw)
+          const nativeAllow = readNativeAllowFromPlugins(extracted.plugins)
           draft = normalizePresetDraft({
             format: 2,
             presetId,
             name: row.name ?? draftBase?.name ?? presetId,
             description: row.description ?? draftBase?.description ?? '',
             plugins: extracted.plugins,
-            allowedTools: draftBase?.allowedTools
+            allowedTools: (record.format === 3 ? nativeAllow : undefined) ?? draftBase?.allowedTools ?? nativeAllow
               ?? (control?.version === PRESET_CONTROL_VERSION ? control.allowedTools : []),
             allowedSkills: draftBase?.allowedSkills
               ?? (control?.version === PRESET_CONTROL_VERSION ? control.allowedSkills : []),
-            prompt: draftBase?.prompt ?? emptyPromptConfig(),
+            disabledTools: scenario?.disabledTools ?? draftBase?.disabledTools ?? [],
+            disabledSkills: scenario?.disabledSkills ?? draftBase?.disabledSkills ?? [],
+            prompt: scenario?.prompt ?? draftBase?.prompt ?? emptyPromptConfig(),
             source: draftBase?.source ?? (typeof record.metadata.sourcePresetId === 'string'
               ? { kind: 'preset', presetId: record.metadata.sourcePresetId }
               : { kind: 'blank' }),
@@ -2386,7 +2483,7 @@ class ContextDeckHost {
       }
       return {
         presetId,
-        format: 2,
+        format: record.format,
         name: draft.name,
         description: draft.description,
         packageName: record.metadata.packageName,
@@ -2507,7 +2604,7 @@ class ContextDeckHost {
     let bundleDirty = false
     const warnings = []
     try {
-      const replaced = await replaceGeneratedPresetV2(root, presetId, files)
+      const replaced = await replaceGeneratedPresetV3(root, presetId, files)
       fileBackup = replaced.backup
       const removal = await manager.removeBundle(packageName)
       if (!changeApplied(removal)) {
@@ -2540,7 +2637,7 @@ class ContextDeckHost {
       })
       let revision
       try {
-        const fresh = await readGeneratedPresetV2(root, presetId)
+        const fresh = await readGeneratedPresetV3(root, presetId)
         if (fresh !== undefined) {
           revision = this.managedPresetRevision(fresh, this.maintenance.find(item => item.presetId === presetId))
         }
@@ -2618,7 +2715,7 @@ class ContextDeckHost {
     const presetId = draft.presetId
     return await this.withPresetLock(presetId, async () => {
       const { root, record } = await this.loadManagedPreset(presetId)
-      if (record.format !== 2) fail('PRESET_NOT_EDITABLE', 'Legacy generated presets are read-only')
+      if (record.format !== 2 && record.format !== 3) fail('PRESET_NOT_EDITABLE', 'Legacy generated presets are read-only')
       const pendingItems = this.maintenance.filter(item => item.presetId === presetId)
       if (pendingItems.some(item => item.kind === 'delete')) {
         fail('PRESET_DELETE_PENDING', 'This preset is waiting for a restart to finish deletion')
@@ -2645,12 +2742,18 @@ class ContextDeckHost {
         : { kind: 'blank' })
       draft = normalizePresetDraft({ ...draft, source })
       const now = timestamp()
-      const files = buildPresetBundleV2Files({
-        draft,
-        sourcePresetId: record.metadata.sourcePresetId,
-        createdAt: record.metadata.createdAt ?? now,
-        updatedAt: now,
-      })
+      let files
+      try {
+        files = buildPresetBundleV3Files({
+          draft,
+          sourcePresetId: record.metadata.sourcePresetId,
+          excludedSkills: await this.excludedSkillsForDraft(draft),
+          createdAt: record.metadata.createdAt ?? now,
+          updatedAt: now,
+        })
+      } catch (error) {
+        fail('PRESET_BUILD_FAILED', `Could not build the preset configuration: ${errorMessage(error)}`)
+      }
       if (files.packageName !== record.metadata.packageName) {
         fail('PRESET_PACKAGE_MISMATCH', 'The generated preset package name does not match its metadata')
       }
@@ -2671,7 +2774,7 @@ class ContextDeckHost {
             const oldDefaults = await this.readGeneratedPresetDefaults(presetId)
             this.presetDefaultsCache.set(presetId, oldDefaults)
           }
-          replaced = await replaceGeneratedPresetV2(root, presetId, files)
+          replaced = await replaceGeneratedPresetV3(root, presetId, files)
           await this.putPresetMaintenance(maintenance, ['update', 'prompt-update'])
         } catch (error) {
           if (replaced !== null) {
@@ -2918,12 +3021,18 @@ class ContextDeckHost {
     if (existing.some(item => item.id === draft.presetId)) {
       fail('PRESET_ID_TAKEN', `An agent preset with id "${draft.presetId}" already exists`)
     }
-    const files = buildPresetBundleV2Files({
-      draft,
-      sourcePresetId: draft.source.kind === 'preset' ? draft.source.presetId : undefined,
-    })
+    let files
     try {
-      await writeGeneratedPresetV2(root, draft.presetId, files)
+      files = buildPresetBundleV3Files({
+        draft,
+        sourcePresetId: draft.source.kind === 'preset' ? draft.source.presetId : undefined,
+        excludedSkills: await this.excludedSkillsForDraft(draft),
+      })
+    } catch (error) {
+      fail('PRESET_BUILD_FAILED', `Could not build the preset configuration: ${errorMessage(error)}`)
+    }
+    try {
+      await writeGeneratedPresetV3(root, draft.presetId, files)
     } catch (error) {
       if (error?.code === 'PRESET_BUNDLE_EXISTS') {
         fail('PRESET_ID_TAKEN', `An agent preset with id "${draft.presetId}" already exists`)
@@ -3847,9 +3956,18 @@ class ContextDeckHost {
       const config = kind === 'prompt'
         ? { disabledTools: [], disabledSkills: [], prompt: desired.prompt }
         : desired
+      const template = kind === 'full' ? await this.captureScenarioTemplate(controller) : undefined
       const id = `scenario-${randomUUID().slice(0, 8)}`
       const now = timestamp()
-      const scenario = { id, name, kind, config, createdAt: now, updatedAt: now }
+      const scenario = {
+        id,
+        name,
+        kind,
+        config,
+        ...(template === undefined ? {} : { template }),
+        createdAt: now,
+        updatedAt: now,
+      }
       await this.updateGlobal(state => {
         if (state.scenarios.some(item => item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
           fail('SCENARIO_NAME_TAKEN', `A scenario named "${name}" already exists`)
@@ -3909,16 +4027,90 @@ class ContextDeckHost {
       const config = (scenario.kind ?? 'full') === 'prompt'
         ? { disabledTools: [], disabledSkills: [], prompt: desired.prompt }
         : desired
+      const template = (scenario.kind ?? 'full') === 'full'
+        ? await this.captureScenarioTemplate(controller)
+        : undefined
       const now = timestamp()
       await this.updateGlobal(state => {
         const index = state.scenarios.findIndex(item => item.id === id)
         if (index === -1) fail('SCENARIO_NOT_FOUND', 'Scenario not found')
         const scenarios = [...state.scenarios]
-        scenarios[index] = { ...state.scenarios[index], config, updatedAt: now }
+        const { template: _previousTemplate, ...base } = state.scenarios[index]
+        scenarios[index] = {
+          ...base,
+          config,
+          ...(template === undefined ? {} : { template }),
+          updatedAt: now,
+        }
         return { ...state, scenarios }
       })
       return { scenarioId: id }
     })
+  }
+
+  /**
+   * Capture enough information for preset creation to rebuild the scenario's
+   * feature composition and exact tool/skill switches without guessing from the
+   * current profile catalog.
+   */
+  async captureScenarioTemplate(controller) {
+    const presets = this.ctx.get('agentPresets')
+    if (presets === undefined || typeof presets.readDocument !== 'function') return undefined
+    let presetId
+    try {
+      presetId = presets.composedPreset(controller.agent.ctx)
+    } catch {
+      return undefined
+    }
+    if (typeof presetId !== 'string' || presetId.length === 0) return undefined
+    let document
+    try {
+      document = await presets.readDocument(presetId)
+    } catch {
+      return undefined
+    }
+    if (document === null || typeof document !== 'object' || typeof document.content !== 'string') return undefined
+    let parsed
+    try {
+      parsed = parseEntryYaml(document.content)
+    } catch {
+      return undefined
+    }
+    if (parsed !== undefined && !Array.isArray(parsed)) return undefined
+    let extracted
+    try {
+      extracted = extractPresetControls(parsed ?? [])
+    } catch {
+      return undefined
+    }
+    let plugins
+    try {
+      plugins = normalizePresetDraft({
+        presetId: 'scenario-template',
+        name: 'Scenario template',
+        plugins: extracted.plugins,
+      }).plugins
+    } catch {
+      return undefined
+    }
+    let snap
+    try {
+      snap = await this.snapshot(controller)
+    } catch {
+      return undefined
+    }
+    const enabledTools = (snap.tools?.items ?? [])
+      .filter(item => item !== null && typeof item === 'object' && item.enabled === true)
+      .map(item => item.name)
+    const enabledSkills = (snap.skills?.items ?? [])
+      .filter(item => item !== null && typeof item === 'object' && item.enabled === true && item.effective === true)
+      .map(item => item.name)
+    return {
+      version: 1,
+      plugins,
+      allowedTools: sortedStrings(enabledTools.filter(name => typeof name === 'string' && name.length > 0 && name !== 'run_code')),
+      allowedSkills: sortedStrings(enabledSkills.filter(name => typeof name === 'string' && name.length > 0)),
+    }
   }
 
   async handleRenameScenario(payload) {

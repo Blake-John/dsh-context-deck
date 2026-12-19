@@ -371,7 +371,9 @@ window.__ModuleLoader__.load({
       agentFeatureRemoved: '已移除功能：{name}',
       agentFeatureRemove: '移除',
       agentFeatureRemoveNamed: '移除 {name}',
-      agentFeatureProvidedTools: '提供的工具：{tools}',
+      agentFeatureProvidedTools: '已启用工具：{tools}',
+      agentFeatureNoEnabledTools: '提供的工具均未启用：{tools}',
+      agentFeatureExcludedTools: '未启用：{tools}',
       agentFeatureNoFields: '该功能没有可编辑字段。',
       agentFeatureExprReadonly: '由表达式提供，请用当前配置 YAML 编辑',
       agentFeaturePresetInherit: '继承父级（未指定）',
@@ -391,7 +393,7 @@ window.__ModuleLoader__.load({
       agentAddSkill: '添加技能',
       agentAllowEmpty: '没有匹配的选项。',
       agentScenarioSectionTitle: '从场景导入配置',
-      agentScenarioSectionHint: '选择已保存场景并导入：场景中启用的工具/技能会直接成为此预设的可用能力，场景中关闭的不会加入；提示策略成为默认提示。只复制配置，不绑定场景，之后修改源场景不影响预设。',
+      agentScenarioSectionHint: '选择已保存场景并导入：有模板快照的场景会把来源预设的插件/功能组合、实际启用的工具/技能和提示策略直接写入预设；未启用的工具不会加入可用集合，也不会绑定场景。旧版场景没有功能组合快照，只能按当前会话的可用能力近似推导。',
       agentScenarioSelectPlaceholder: '选择场景…',
       agentScenarioBound: '绑定预设 {id}',
       agentScenarioKindPrompt: '仅提示',
@@ -400,6 +402,8 @@ window.__ModuleLoader__.load({
       agentScenarioApplyPrompt: '导入提示',
       agentScenarioApplyAll: '导入全部配置',
       agentScenarioApplied: '已从场景「{name}」导入工具、技能和提示配置',
+      agentScenarioAppliedPrompt: '已从场景「{name}」导入提示配置',
+      agentScenarioLegacyHint: '该场景由旧版本保存，未包含功能组合快照；导入时只能按当前会话的已知工具近似补齐工具类功能，非工具功能和第三方插件无法还原。建议到来源会话重新保存，或在场景页点击「更新为当前」。',
       agentPromptSectionTitle: '系统提示策略',
       agentPromptPolicyHint: '逐区段编辑请到现有「系统提示」页调整当前会话，再回来点击“使用当前会话提示”捕获。默认提示保存在预设自身，新会话使用，会话内仍可修改；不创建绑定场景。',
       agentUseCurrentPrompt: '使用当前会话提示',
@@ -1048,7 +1052,9 @@ window.__ModuleLoader__.load({
       agentFeatureRemoved: 'Removed feature: {name}',
       agentFeatureRemove: 'Remove',
       agentFeatureRemoveNamed: 'Remove {name}',
-      agentFeatureProvidedTools: 'Tools provided: {tools}',
+      agentFeatureProvidedTools: 'Enabled tools: {tools}',
+      agentFeatureNoEnabledTools: 'Provided tools not enabled: {tools}',
+      agentFeatureExcludedTools: 'Not enabled: {tools}',
       agentFeatureNoFields: 'This feature has no editable fields.',
       agentFeatureExprReadonly: 'Provided by an expression; edit it in the current configuration YAML',
       agentFeaturePresetInherit: 'Inherit from parent (unspecified)',
@@ -1068,7 +1074,7 @@ window.__ModuleLoader__.load({
       agentAddSkill: 'Add skill',
       agentAllowEmpty: 'No matching options.',
       agentScenarioSectionTitle: 'Import configuration from a scenario',
-      agentScenarioSectionHint: 'Choose a saved scenario to import: tools and skills enabled in the scenario become this preset’s available capabilities directly, while disabled ones are not added; the prompt policy becomes the default prompt. Only the configuration is copied; the scenario is not bound, and later edits to the source scenario do not affect the preset.',
+      agentScenarioSectionHint: 'Choose a saved scenario to import: scenarios with a template snapshot copy the source preset’s plugin/feature composition, actually enabled tools/skills, and prompt policy into this preset; disabled tools are not added to the available set and no scenario binding is created. Older scenarios have no composition snapshot and fall back to approximate known tools from the current session.',
       agentScenarioSelectPlaceholder: 'Choose a scenario…',
       agentScenarioBound: 'bound preset {id}',
       agentScenarioKindPrompt: 'prompt only',
@@ -1077,6 +1083,8 @@ window.__ModuleLoader__.load({
       agentScenarioApplyPrompt: 'Import prompt',
       agentScenarioApplyAll: 'Import all configuration',
       agentScenarioApplied: 'Imported tools, skills, and prompt configuration from scenario "{name}"',
+      agentScenarioAppliedPrompt: 'Imported the prompt configuration from scenario "{name}"',
+      agentScenarioLegacyHint: 'This scenario was saved by an older version and has no feature-composition snapshot. Import can only approximate tool features from the current session; non-tool features and third-party plugins cannot be restored. Re-save the scenario from its source session or use "Update from current" in the Scenarios tab.',
       agentPromptSectionTitle: 'System prompt policy',
       agentPromptPolicyHint: 'Edit sections in the existing System Prompt tab for the current session, then come back and capture them with "Use current session prompt". The default prompt is stored in the preset itself, used by new sessions, and can still be modified within a session; no bound scenario is created.',
       agentUseCurrentPrompt: 'Use current session prompt',
@@ -1596,6 +1604,7 @@ select.cdeck-input { cursor: pointer; }
 .cdeck-agentpreset-result-title { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 650; line-height: 1.5; color: var(--dsw-alias-label-primary); }
 .cdeck-agentpreset-result-text { font-size: 11.5px; line-height: 1.6; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
 .cdeck-agentpreset-result-actions { display: flex; justify-content: flex-end; }
+.cdeck-agentpreset-save-error { margin-top: 2px; }
 .cdeck-agentpreset-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .cdeck-agentpreset-pane { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .cdeck-agentpreset-pane-head { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 13px 14px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 2.2%, var(--dsw-alias-bg-base)); border: 1px solid var(--dsw-alias-border-l1); border-radius: 14px; }
@@ -1616,6 +1625,7 @@ select.cdeck-input { cursor: pointer; }
 .cdeck-agentpreset-feature-title { font-size: 12.5px; font-weight: 650; line-height: 1.45; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
 .cdeck-agentpreset-feature-desc { font-size: 11px; line-height: 1.5; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
 .cdeck-agentpreset-feature-tools { font-size: 10.5px; line-height: 1.5; color: var(--dsw-alias-label-secondary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.cdeck-agentpreset-feature-tools-excluded { color: var(--dsw-alias-state-warn-primary); }
 .cdeck-agentpreset-feature-head > .cdeck-scenario-btn { flex: 0 0 auto; }
 .cdeck-agentpreset-feature-add { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .cdeck-agentpreset-feature-add > .cdeck-scenario-btn { margin-left: auto; }
@@ -4662,6 +4672,145 @@ select.cdeck-input { cursor: pointer; }
       }
     }
 
+    function featureProvidesTools(feature) {
+      return feature !== null && feature !== undefined
+        && featureToolNames(feature.template, feature).length > 0
+    }
+
+    function templateToolEntries(plugins, catalog) {
+      const features = catalog && Array.isArray(catalog.features) ? catalog.features : []
+      const out = []
+      for (const entry of Array.isArray(plugins) ? plugins : []) {
+        if (!isPlainRecord(entry)) continue
+        if (entry.group === true || entry.name === 'cordis:group') {
+          const children = []
+          for (const child of Array.isArray(entry.config) ? entry.config : []) {
+            if (!isPlainRecord(child)) continue
+            const feature = matchCatalogFeature(child, features)
+            if (feature !== null && featureProvidesTools(feature)) children.push(cloneJson(child))
+          }
+          if (children.length > 0) {
+            const group = cloneJson(entry)
+            group.config = children
+            out.push(group)
+          }
+          continue
+        }
+        const feature = matchCatalogFeature(entry, features)
+        if (feature !== null && featureProvidesTools(feature)) out.push(cloneJson(entry))
+      }
+      return out
+    }
+
+    function stripToolFeatureEntries(entries, catalog) {
+      const features = catalog && Array.isArray(catalog.features) ? catalog.features : []
+      const out = []
+      for (const entry of Array.isArray(entries) ? entries : []) {
+        if (!isPlainRecord(entry)) {
+          out.push(cloneJson(entry))
+          continue
+        }
+        if (entry.group === true || entry.name === 'cordis:group') {
+          if (!Array.isArray(entry.config)) {
+            out.push(cloneJson(entry))
+            continue
+          }
+          const children = stripToolFeatureEntries(entry.config, catalog)
+          if (entry.config.length > 0 && children.length === 0) continue
+          const copy = cloneJson(entry)
+          copy.config = children
+          out.push(copy)
+          continue
+        }
+        const feature = matchCatalogFeature(entry, features)
+        if (feature !== null && featureProvidesTools(feature)) continue
+        out.push(cloneJson(entry))
+      }
+      return out
+    }
+
+    function cloneEntryWithUniqueId(entry, usedIds) {
+      const copy = cloneJson(entry)
+      if (typeof copy.id === 'string' && copy.id.length > 0) copy.id = uniqueEntryId(copy.id, usedIds)
+      if ((copy.group === true || copy.name === 'cordis:group') && Array.isArray(copy.config)) {
+        copy.config = copy.config.map(child => cloneEntryWithUniqueId(child, usedIds))
+      }
+      return copy
+    }
+
+    function mergeTemplateToolFeatures(plugins, templatePlugins, catalog) {
+      const entries = templateToolEntries(templatePlugins, catalog)
+      const usedIds = collectEntryIds(plugins)
+      for (const entry of entries) {
+        if (entry.group === true || entry.name === 'cordis:group') {
+          const existing = plugins.find(item => isPlainRecord(item)
+            && (item.group === true || item.name === 'cordis:group')
+            && item.id === entry.id)
+          if (existing !== undefined && Array.isArray(existing.config)) {
+            for (const child of Array.isArray(entry.config) ? entry.config : []) {
+              existing.config.push(cloneEntryWithUniqueId(child, usedIds))
+            }
+          } else {
+            plugins.push(cloneEntryWithUniqueId(entry, usedIds))
+          }
+          continue
+        }
+        plugins.push(cloneEntryWithUniqueId(entry, usedIds))
+      }
+      return plugins
+    }
+
+    function findTemplateFeatureEntry(templatePlugins, feature, features, allowGroup) {
+      const walk = (entries, inGroup) => {
+        for (const entry of Array.isArray(entries) ? entries : []) {
+          if (!isPlainRecord(entry)) continue
+          if (entry.group === true || entry.name === 'cordis:group') {
+            if (allowGroup !== true) continue
+            const found = walk(entry.config, true)
+            if (found !== null) return found
+            continue
+          }
+          if (matchCatalogFeature(entry, features) === feature) {
+            return { entry, inGroup }
+          }
+        }
+        return null
+      }
+      return walk(templatePlugins, false)
+    }
+
+    function ensureTemplateFeature(plugins, templatePlugins, catalog, featureId) {
+      const features = catalog && Array.isArray(catalog.features) ? catalog.features : []
+      const feature = features.find(item => item.id === featureId)
+      if (feature === undefined) return false
+      if (scanFeatureInstances(plugins, catalog).some(instance => instance.feature.id === featureId)) return false
+      const found = findTemplateFeatureEntry(templatePlugins, feature, features, false)
+      if (found === null) return false
+      plugins.push(cloneEntryWithUniqueId(found.entry, collectEntryIds(plugins)))
+      return true
+    }
+
+    function addMissingToolFeatures(plugins, catalog, enabledSet) {
+      const existing = new Set(scanFeatureInstances(plugins, catalog).map(instance => instance.feature.id))
+      const usedToolNames = new Set()
+      for (const instance of scanFeatureInstances(plugins, catalog)) {
+        const config = isPlainRecord(instance.entry.config) ? instance.entry.config : {}
+        if (typeof config.toolName === 'string' && config.toolName.length > 0) usedToolNames.add(config.toolName)
+        if (instance.feature.id === 'tool-subagent' && (typeof config.toolName !== 'string' || config.toolName.length === 0)) {
+          usedToolNames.add('subagent')
+        }
+        if (instance.feature.id === 'tool-subagent-fork' && (typeof config.toolName !== 'string' || config.toolName.length === 0)) {
+          usedToolNames.add('subagent_fork')
+        }
+      }
+      for (const feature of Array.isArray(catalog?.features) ? catalog.features : []) {
+        if (!featureProvidesTools(feature) || existing.has(feature.id)) continue
+        if (!featureToolNames(feature.template, feature).some(name => enabledSet.has(name))) continue
+        addFeatureInstance(plugins, feature, catalog, usedToolNames)
+        existing.add(feature.id)
+      }
+    }
+
     function uniqueEntryId(base, used) {
       const root = typeof base === 'string' && base.length > 0 ? base : 'feature'
       let id = root
@@ -4846,6 +4995,7 @@ select.cdeck-input { cursor: pointer; }
       const [sourceBusy, setSourceBusy] = useState(false)
       const [sourcePresetId, setSourcePresetId] = useState('')
       const [error, setError] = useState(null)
+      const [saveError, setSaveError] = useState(null)
       const [notice, setNotice] = useState(null)
       const [submitting, setSubmitting] = useState(false)
       const [result, setResult] = useState(null)
@@ -4960,6 +5110,18 @@ select.cdeck-input { cursor: pointer; }
         })()
         return () => { cancelled = true; yamlSeqRef.current += 1 }
       }, [yamlOpen, draft, yamlDirty, yamlBusy, call])
+
+      useEffect(() => {
+        if (saveError === null || typeof document === 'undefined') return
+        const node = document.getElementById('cdeck-agentpreset-save-error')
+        if (node === null) return
+        if (typeof node.scrollIntoView === 'function') {
+          try { node.scrollIntoView({ block: 'nearest' }) } catch { /* best effort */ }
+        }
+        if (typeof node.focus === 'function') {
+          try { node.focus({ preventScroll: true }) } catch { /* best effort */ }
+        }
+      }, [saveError])
 
       const catalog = workspace && isPlainRecord(workspace.catalog)
         ? workspace.catalog
@@ -5102,6 +5264,7 @@ select.cdeck-input { cursor: pointer; }
         if (item.canEdit !== true || item.legacy === true || item.format === 1) return
         setManagementAction('edit:' + item.presetId)
         setError(null)
+        setSaveError(null)
         setNotice(null)
         setResult(null)
         setDeletePreflight(null)
@@ -5189,6 +5352,7 @@ select.cdeck-input { cursor: pointer; }
         if (sourceBusy || submitting || !call || !sessionId) return
         setSourceBusy(true)
         setError(null)
+        setSaveError(null)
         setNotice(null)
         try {
           const data = await call('agentPresetSource', { sessionId, source })
@@ -5228,6 +5392,7 @@ select.cdeck-input { cursor: pointer; }
         setYamlError(null)
         setYamlDirty(false)
         setError(null)
+        setSaveError(null)
         setNotice(null)
         setAddSelections({})
         setScenarioId('')
@@ -5253,6 +5418,7 @@ select.cdeck-input { cursor: pointer; }
           }
           next.allowedTools = sortedUniqueNames([...selected], { filterRunCode: true })
         }
+        setSaveError(null)
         setDraft(next)
       }
 
@@ -5306,6 +5472,7 @@ select.cdeck-input { cursor: pointer; }
         const next = cloneJson(draft)
         next.allowedTools = sortedUniqueNames(list, { filterRunCode: true })
         syncFeatureToolFieldToggles(next.plugins, catalog, new Set(next.allowedTools), null)
+        setSaveError(null)
         setDraft(next)
       }
 
@@ -5319,6 +5486,7 @@ select.cdeck-input { cursor: pointer; }
         const next = cloneJson(draft)
         const current = Array.isArray(next.allowedSkills) ? next.allowedSkills : []
         next.allowedSkills = sortedUniqueNames(checked ? [...current, name] : current.filter(item => item !== name))
+        setSaveError(null)
         setDraft(next)
       }
 
@@ -5336,6 +5504,7 @@ select.cdeck-input { cursor: pointer; }
         if (name.length === 0) return
         const next = cloneJson(draft)
         next.allowedSkills = sortedUniqueNames([...allowedSkills, name])
+        setSaveError(null)
         setDraft(next)
         setNewSkillName('')
       }
@@ -5343,6 +5512,7 @@ select.cdeck-input { cursor: pointer; }
       const updateBasic = (field, value) => {
         if (draft === null || submitting) return
         setDraft({ ...draft, [field]: value })
+        setSaveError(null)
         setError(null)
       }
 
@@ -5354,31 +5524,58 @@ select.cdeck-input { cursor: pointer; }
         const next = cloneJson(draft)
         if (!Array.isArray(next.plugins)) next.plugins = []
         const config = isPlainRecord(scenario.config) ? scenario.config : {}
-        const toolPool = knownToolPool()
-        const toolPoolSet = new Set(toolPool)
+        const kind = scenario.kind ?? 'full'
+        const template = isPlainRecord(scenario.template) && scenario.template.version === 1
+          && Array.isArray(scenario.template.plugins) && Array.isArray(scenario.template.allowedTools)
+          && Array.isArray(scenario.template.allowedSkills)
+          ? scenario.template
+          : null
+        if (kind === 'prompt') {
+          if (part !== 'prompt' && part !== 'all') return
+          next.prompt = isPlainRecord(config.prompt) ? cloneJson(config.prompt) : emptyPromptPolicy()
+          setDraft(next)
+          setPromptSource('scenario')
+          setSaveError(null)
+          setError(null)
+          setNotice(t('agentScenarioAppliedPrompt', { name: scenario.name || scenario.id }))
+          return
+        }
         if (part === 'tools' || part === 'all') {
-          const disabled = new Set(Array.isArray(config.disabledTools) ? config.disabledTools : [])
-          next.allowedTools = sortedUniqueNames(toolPool.filter(name => !disabled.has(name)), { filterRunCode: true })
-          if (next.plugins.length === 0) {
-            const enabledSet = new Set(next.allowedTools)
-            const usedToolNames = new Set()
-            for (const feature of catalogFeatures) {
-              const templateTools = featureToolNames(feature.template, feature)
-              if (!templateTools.some(name => enabledSet.has(name))) continue
-              addFeatureInstance(next.plugins, feature, catalog, usedToolNames)
+          if (template !== null) {
+            if (part === 'all') {
+              next.plugins = cloneJson(template.plugins)
+            } else {
+              next.plugins = mergeTemplateToolFeatures(
+                stripToolFeatureEntries(next.plugins, catalog),
+                template.plugins,
+                catalog,
+              )
             }
+            next.allowedTools = sortedUniqueNames(template.allowedTools, { filterRunCode: true })
+          } else {
+            const disabled = new Set(Array.isArray(config.disabledTools) ? config.disabledTools : [])
+            next.allowedTools = sortedUniqueNames(knownToolPool().filter(name => !disabled.has(name)), { filterRunCode: true })
+            addMissingToolFeatures(next.plugins, catalog, new Set(next.allowedTools))
           }
-          syncFeatureToolFieldToggles(next.plugins, catalog, new Set(next.allowedTools), toolPoolSet)
+          syncFeatureToolFieldToggles(next.plugins, catalog, new Set(next.allowedTools), null)
         }
         if (part === 'skills' || part === 'all') {
-          const disabled = new Set(Array.isArray(config.disabledSkills) ? config.disabledSkills : [])
-          next.allowedSkills = sortedUniqueNames(knownSkillPool().filter(name => !disabled.has(name)))
+          if (template !== null) {
+            next.allowedSkills = sortedUniqueNames(template.allowedSkills)
+            if (part === 'skills' && next.allowedSkills.length > 0) {
+              ensureTemplateFeature(next.plugins, template.plugins, catalog, 'skill-filesystem')
+            }
+          } else {
+            const disabled = new Set(Array.isArray(config.disabledSkills) ? config.disabledSkills : [])
+            next.allowedSkills = sortedUniqueNames(knownSkillPool().filter(name => !disabled.has(name)))
+          }
         }
         if (part === 'prompt' || part === 'all') {
           next.prompt = isPlainRecord(config.prompt) ? cloneJson(config.prompt) : emptyPromptPolicy()
         }
         setDraft(next)
         if (part === 'prompt' || part === 'all') setPromptSource('scenario')
+        setSaveError(null)
         setError(null)
         setNotice(t('agentScenarioApplied', { name: scenario.name || scenario.id }))
       }
@@ -5389,6 +5586,7 @@ select.cdeck-input { cursor: pointer; }
         if (!isPlainRecord(current)) return
         setDraft({ ...draft, prompt: cloneJson(current) })
         setPromptSource('session')
+        setSaveError(null)
         setError(null)
         setNotice(t('agentPromptCaptured'))
       }
@@ -5397,6 +5595,7 @@ select.cdeck-input { cursor: pointer; }
         if (draft === null || submitting) return
         setDraft({ ...draft, prompt: emptyPromptPolicy() })
         setPromptSource('empty')
+        setSaveError(null)
         setError(null)
         setNotice(t('agentPromptCleared'))
       }
@@ -5441,6 +5640,7 @@ select.cdeck-input { cursor: pointer; }
           setYamlDirty(false)
           setPromptSource('yaml')
           setYamlError(null)
+          setSaveError(null)
           setError(null)
           setNotice(t('agentYamlApplied'))
         } catch (failure) {
@@ -5453,25 +5653,25 @@ select.cdeck-input { cursor: pointer; }
 
       const savePreset = async () => {
         if (draft === null || submitting) return
+        setSaveError(null)
         const trimmedName = String(draft.name || '').trim()
         if (trimmedName.length === 0) {
-          setError(t('agentPresetNameRequired'))
+          setSaveError(t('agentPresetNameRequired'))
           return
         }
         if (trimmedName.length > 80) {
-          setError(t('agentPresetNameTooLong'))
+          setSaveError(t('agentPresetNameTooLong'))
           return
         }
         if (String(draft.description || '').trim().length > 400) {
-          setError(t('agentPresetDescriptionTooLong'))
+          setSaveError(t('agentPresetDescriptionTooLong'))
           return
         }
         if (editing !== null) {
           if (canInstall !== true) {
-            setError(t('agentInstallUnavailable'))
+            setSaveError(t('agentInstallUnavailable'))
             return
           }
-          setError(null)
           setNotice(null)
           setSubmitting(true)
           try {
@@ -5492,9 +5692,9 @@ select.cdeck-input { cursor: pointer; }
             await loadManagement()
           } catch (failure) {
             if (failure && failure.code === 'PRESET_CHANGED') {
-              setError(t('agentManageConflict', { message: errorMessage(failure) }))
+              setSaveError(t('agentManageConflict', { message: errorMessage(failure) }))
             } else {
-              setError(errorMessage(failure))
+              setSaveError(errorMessage(failure))
             }
           } finally {
             setSubmitting(false)
@@ -5503,18 +5703,17 @@ select.cdeck-input { cursor: pointer; }
         }
         const trimmedId = String(draft.presetId || '').trim()
         if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(trimmedId)) {
-          setError(t('agentPresetIdInvalid'))
+          setSaveError(t('agentPresetIdInvalid'))
           return
         }
         if (presets.some(preset => preset.id === trimmedId)) {
-          setError(t('agentPresetIdTaken'))
+          setSaveError(t('agentPresetIdTaken'))
           return
         }
         if (canInstall !== true) {
-          setError(t('agentInstallUnavailable'))
+          setSaveError(t('agentInstallUnavailable'))
           return
         }
-        setError(null)
         setNotice(null)
         setSubmitting(true)
         try {
@@ -5527,7 +5726,7 @@ select.cdeck-input { cursor: pointer; }
           setYamlOpen(false)
           setYamlDirty(false)
         } catch (failure) {
-          setError(errorMessage(failure))
+          setSaveError(errorMessage(failure))
         } finally {
           setSubmitting(false)
         }
@@ -5545,6 +5744,7 @@ select.cdeck-input { cursor: pointer; }
         setYamlError(null)
         setYamlDirty(false)
         setError(null)
+        setSaveError(null)
         setNotice(null)
         setAddSelections({})
         setScenarioId('')
@@ -5708,6 +5908,8 @@ select.cdeck-input { cursor: pointer; }
         const description = localizedText(t, feature.descriptionKey, feature.description || '')
         const fields = Array.isArray(feature.fields) ? feature.fields : []
         const tools = featureToolNames(instance.entry, feature)
+        const configuredTools = tools.filter(name => allowedTools.includes(name))
+        const excludedTools = tools.filter(name => !allowedTools.includes(name))
         return h('article', {
           key: instance.feature.id + ':' + instance.path.join('.'),
           className: 'cdeck-agentpreset-feature',
@@ -5719,8 +5921,14 @@ select.cdeck-input { cursor: pointer; }
               h('div', { className: 'cdeck-agentpreset-feature-title' }, title),
               description.length > 0 ? h('div', { className: 'cdeck-agentpreset-feature-desc' }, description) : null,
               tools.length > 0
-                ? h('div', { className: 'cdeck-agentpreset-feature-tools' },
-                    t('agentFeatureProvidedTools', { tools: tools.join(', ') }))
+                ? h('div', { className: 'cdeck-agentpreset-feature-tools', 'data-feature-tools': tools.join(',') },
+                    configuredTools.length > 0
+                      ? t('agentFeatureProvidedTools', { tools: configuredTools.join(', ') })
+                      : t('agentFeatureNoEnabledTools', { tools: excludedTools.join(', ') }),
+                    configuredTools.length > 0 && excludedTools.length > 0
+                      ? h('span', { className: 'cdeck-agentpreset-feature-tools-excluded' },
+                          ' · ' + t('agentFeatureExcludedTools', { tools: excludedTools.join(', ') }))
+                      : null)
                 : null),
             h('button', {
               type: 'button', className: 'cdeck-scenario-btn cdeck-scenario-btn--delete',
@@ -5839,6 +6047,10 @@ select.cdeck-input { cursor: pointer; }
 
       const renderScenarioSection = () => {
         const selected = scenarios.find(scenario => scenario.id === scenarioId) || null
+        const promptOnly = selected !== null && (selected.kind ?? 'full') === 'prompt'
+        const hasTemplate = selected !== null && isPlainRecord(selected.template)
+          && selected.template.version === 1 && Array.isArray(selected.template.plugins)
+        const legacyScenario = selected !== null && !promptOnly && !hasTemplate
         const apply = (part) => {
           if (selected !== null) applyScenarioPart(selected, part)
         }
@@ -5853,14 +6065,22 @@ select.cdeck-input { cursor: pointer; }
               h('option', { value: '' }, t('agentScenarioSelectPlaceholder')),
               scenarios.map(scenario => h('option', { key: scenario.id, value: scenario.id },
                 scenarioOptionLabel(t, scenario))))),
+          legacyScenario
+            ? h('div', {
+                id: 'cdeck-agentpreset-scenario-legacy-hint',
+                className: 'cdeck-scenario-form-hint',
+                role: 'status',
+                'data-scenario-legacy': '1',
+              }, t('agentScenarioLegacyHint'))
+            : null,
           h('div', { className: 'cdeck-agentpreset-actions' },
             h('button', {
               type: 'button', id: 'cdeck-agentpreset-scenario-tools', className: 'cdeck-scenario-btn',
-              disabled: submitting || selected === null, onClick: () => apply('tools'),
+              disabled: submitting || selected === null || promptOnly, onClick: () => apply('tools'),
             }, t('agentScenarioApplyTools')),
             h('button', {
               type: 'button', id: 'cdeck-agentpreset-scenario-skills', className: 'cdeck-scenario-btn',
-              disabled: submitting || selected === null, onClick: () => apply('skills'),
+              disabled: submitting || selected === null || promptOnly, onClick: () => apply('skills'),
             }, t('agentScenarioApplySkills')),
             h('button', {
               type: 'button', id: 'cdeck-agentpreset-scenario-prompt', className: 'cdeck-scenario-btn',
@@ -5977,6 +6197,16 @@ select.cdeck-input { cursor: pointer; }
           canInstall ? null : h('div', { className: 'cdeck-agentpreset-warning' },
             h('div', { className: 'cdeck-agentpreset-warning-title' },
               h(AlertIcon, { size: 13 }), t('agentInstallUnavailable'))),
+          saveError === null
+            ? null
+            : h('div', {
+                id: 'cdeck-agentpreset-save-error',
+                role: 'alert',
+                tabIndex: -1,
+                className: 'cdeck-scenario-error cdeck-agentpreset-save-error',
+              },
+                h('span', { className: 'cdeck-scenario-error-icon' }, h(AlertIcon, { size: 14 })),
+                h('span', null, saveError)),
           h('div', { className: 'cdeck-agentpreset-actions' },
             h('button', {
               type: 'button', id: 'cdeck-agentpreset-save',

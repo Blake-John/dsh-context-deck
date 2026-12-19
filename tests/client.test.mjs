@@ -976,6 +976,42 @@ function makeBlankSource(overrides = {}) {
   }
 }
 
+function makeTemplateWorkspace(scenarios) {
+  const base = makePresetWorkspace()
+  return makePresetWorkspace({
+    catalog: {
+      ...base.catalog,
+      categories: [
+        ...base.catalog.categories,
+        { id: 'identity', titleKey: 'agentCategoryIdentity' },
+        { id: 'skills', titleKey: 'agentCategorySkills' },
+      ],
+      features: [
+        ...base.catalog.features,
+        {
+          id: 'persona', category: 'identity', match: { name: '@deepseek-ai/dsh-persona' },
+          template: { id: 'persona', name: '@deepseek-ai/dsh-persona', config: { prefix: 'Template persona.' } },
+          titleKey: 'agentFeaturePersonaTitle', descriptionKey: 'agentFeaturePersonaDesc',
+          fields: [{ key: 'prefix', type: 'textarea' }],
+        },
+        {
+          id: 'tool-fs-search', category: 'tools', match: { name: '@deepseek-ai/dsh-tool-fs-search' },
+          template: { id: 'tool-fs-search', name: '@deepseek-ai/dsh-tool-fs-search' },
+          titleKey: 'agentFeatureFsSearchTitle', descriptionKey: 'agentFeatureFsSearchDesc',
+          tools: ['glob', 'grep'], fields: [],
+        },
+        {
+          id: 'skill-filesystem', category: 'skills', match: { name: '@deepseek-ai/dsh-skill-filesystem' },
+          template: { id: 'skill-filesystem', name: '@deepseek-ai/dsh-skill-filesystem' },
+          titleKey: 'agentFeatureSkillFilesystemTitle', descriptionKey: 'agentFeatureSkillFilesystemDesc',
+          tools: [], fields: [],
+        },
+      ],
+    },
+    scenarios,
+  })
+}
+
 test('scenario pane no longer embeds the legacy Agent Preset creator card', () => {
   const { ScenariosPane } = loadClient()
   const tree = renderScenarios(ScenariosPane)
@@ -1073,6 +1109,8 @@ test('agent pane builds a preset from blank with a subagent feature and saves th
   await mounted.settle()
   tree = mounted.tree()
   assert.match(textOf(tree), /请填写 Agent Preset 名称/)
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-save-error').props.role, 'alert')
+  assert.equal((textOf(tree).match(/请填写 Agent Preset 名称/g) || []).length, 1)
   assert.equal(mounted.calls.filter(call => call.method === 'createAgentPresetV2').length, 0)
 
   nodeById(tree, 'cdeck-agentpreset-v2-id').props.onChange({ target: { value: 'Bad_ID' } })
@@ -1083,6 +1121,7 @@ test('agent pane builds a preset from blank with a subagent feature and saves th
   await mounted.settle()
   tree = mounted.tree()
   assert.match(textOf(tree), /预设 ID 只能包含小写字母、数字和连字符/)
+  assert.ok(nodeById(tree, 'cdeck-agentpreset-save-error'))
   assert.equal(mounted.calls.filter(call => call.method === 'createAgentPresetV2').length, 0)
 
   nodeById(tree, 'cdeck-agentpreset-v2-id').props.onChange({ target: { value: 'code-review' } })
@@ -1216,6 +1255,8 @@ test('agent pane imports a scenario into configured tools, feature fields, promp
 
   nodeById(tree, 'cdeck-agentpreset-scenario').props.onChange({ target: { value: 'scene-full' } })
   tree = mounted.tree()
+  assert.ok(nodeById(tree, 'cdeck-agentpreset-scenario-legacy-hint'))
+  assert.match(textOf(tree), /该场景由旧版本保存/)
   await nodeById(tree, 'cdeck-agentpreset-scenario-all').props.onClick()
   await mounted.settle()
   tree = mounted.tree()
@@ -1264,6 +1305,232 @@ test('agent pane imports a scenario into configured tools, feature fields, promp
   assert.equal(submitted.prompt.overrides.core.text, 'Scene prompt.')
   assert.ok(submitted.plugins.some(entry => entry.id === 'tool-fs' && entry.config.write === false))
   assert.ok(submitted.plugins.some(entry => entry.id === 'tool-fs' && entry.config.read === false))
+})
+
+test('agent pane rebuilds feature composition and exact tool switches from a scenario template', async () => {
+  const prompt = {
+    overrides: { core: { text: 'Template prompt.', interpolate: false } },
+    disabled: [], custom: [], order: null,
+  }
+  const template = {
+    version: 1,
+    plugins: [
+      { id: 'persona', name: '@deepseek-ai/dsh-persona', config: { prefix: 'Template persona.' } },
+      { id: 'tool-bash', name: '@deepseek-ai/dsh-tool-bash' },
+      { id: 'tool-fs', name: '@deepseek-ai/dsh-tool-fs' },
+      { id: 'tool-fs-search', name: '@deepseek-ai/dsh-tool-fs-search' },
+      { id: 'custom-plugin', name: '@example/custom-plugin', config: { flag: true } },
+    ],
+    allowedTools: ['glob', 'read', 'write', 'run_code'],
+    allowedSkills: ['filesystem'],
+  }
+  const workspace = makeTemplateWorkspace([{
+    id: 'scene-template', name: '完整模板', kind: 'full',
+    config: { disabledTools: ['bash', 'edit'], disabledSkills: ['review'], prompt },
+    template,
+  }])
+  let submitted = null
+  const mounted = mountAgentPane({
+    call: async (method, payload) => {
+      if (method === 'agentPresetWorkspace') return workspace
+      if (method === 'agentPresetSource') return makeBlankSource()
+      if (method === 'createAgentPresetV2') {
+        submitted = payload.draft
+        return {
+          presetId: payload.draft.presetId,
+          name: payload.draft.name,
+          packageName: 'dsh-context-deck-preset-' + payload.draft.presetId,
+          defaultToolCount: payload.draft.allowedTools.length,
+          defaultSkillCount: payload.draft.allowedSkills.length,
+          application: 'applied',
+        }
+      }
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await mounted.settle()
+  await findButton(mounted.tree(), '空白创建').props.onClick()
+  await mounted.settle()
+  let tree = mounted.tree()
+  nodeById(tree, 'cdeck-agentpreset-scenario').props.onChange({ target: { value: 'scene-template' } })
+  tree = mounted.tree()
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-scenario-legacy-hint'), undefined)
+  await nodeById(tree, 'cdeck-agentpreset-scenario-all').props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  const text = textOf(tree)
+  assert.match(text, /已从场景「完整模板」导入工具、技能和提示配置/)
+  assert.equal(findToolCheckbox(tree, 'read').props.checked, true)
+  assert.equal(findToolCheckbox(tree, 'write').props.checked, true)
+  assert.equal(findToolCheckbox(tree, 'glob').props.checked, true)
+  assert.equal(findToolCheckbox(tree, 'grep').props.checked, false)
+  assert.equal(findToolCheckbox(tree, 'bash').props.checked, false)
+  assert.equal(findToolCheckbox(tree, 'edit').props.checked, false)
+  assert.equal(findSkillCheckbox(tree, 'filesystem').props.checked, true)
+  assert.equal(findSkillCheckbox(tree, 'review').props.checked, false)
+  // Non-tool features and disabled tool features come from the template.
+  assert.equal(nodesWithProp(tree, 'data-feature-id', 'persona').length, 1)
+  assert.equal(nodesWithProp(tree, 'data-feature-id', 'tool-fs-search').length, 1)
+  assert.equal(nodesWithProp(tree, 'data-feature-id', 'tool-bash').length, 1)
+  assert.equal(findFieldControl(tree, 'persona', 'prefix').props.value, 'Template persona.')
+  assert.equal(findFieldControl(tree, 'tool-fs', 'read').props.checked, true)
+  assert.equal(findFieldControl(tree, 'tool-fs', 'write').props.checked, true)
+  assert.equal(findFieldControl(tree, 'tool-fs', 'readImage').props.checked, false)
+  assert.equal(findFieldControl(tree, 'tool-fs', 'edit').props.checked, false)
+  assert.equal(findFieldControl(tree, 'tool-fs', 'applyPatch').props.checked, false)
+  assert.match(text, /已启用工具：read, write/)
+  assert.match(text, /提供的工具均未启用：bash/)
+  assert.match(text, /已启用工具：glob · 未启用：grep/)
+  assert.match(text, /提示来源：已加载场景/)
+
+  nodeById(tree, 'cdeck-agentpreset-v2-name').props.onChange({ target: { value: '模板预设' } })
+  tree = mounted.tree()
+  await nodeById(tree, 'cdeck-agentpreset-save').props.onClick()
+  await mounted.settle()
+  assert.ok(submitted)
+  assert.deepEqual([...submitted.allowedTools], ['glob', 'read', 'write'])
+  assert.deepEqual([...submitted.allowedSkills], ['filesystem'])
+  assert.equal(submitted.prompt.overrides.core.text, 'Template prompt.')
+  assert.ok(submitted.plugins.some(entry => entry.id === 'custom-plugin'))
+  assert.ok(submitted.plugins.some(entry => entry.id === 'persona'))
+  assert.ok(submitted.plugins.some(entry => entry.id === 'tool-bash'))
+})
+
+test('agent pane merges template tool features and adds skill discovery for partial imports', async () => {
+  const prompt = {
+    overrides: { core: { text: 'Template prompt.', interpolate: false } },
+    disabled: [], custom: [], order: null,
+  }
+  const template = {
+    version: 1,
+    plugins: [
+      { id: 'persona', name: '@deepseek-ai/dsh-persona', config: { prefix: 'Template persona.' } },
+      { id: 'tool-fs', name: '@deepseek-ai/dsh-tool-fs' },
+      { id: 'tool-fs-search', name: '@deepseek-ai/dsh-tool-fs-search' },
+      { id: 'skill-filesystem', name: '@deepseek-ai/dsh-skill-filesystem' },
+      { id: 'template-only-plugin', name: '@example/template-only' },
+    ],
+    allowedTools: ['glob', 'read'],
+    allowedSkills: ['filesystem'],
+  }
+  const workspace = makeTemplateWorkspace([{
+    id: 'scene-template', name: '模板', kind: 'full',
+    config: { disabledTools: [], disabledSkills: [], prompt },
+    template,
+  }])
+  const sourceDraft = {
+    format: 2,
+    presetId: 'deck-copy',
+    name: 'Copied',
+    description: '',
+    plugins: [
+      { id: 'persona', name: '@deepseek-ai/dsh-persona', config: { prefix: 'Old persona.' } },
+      { id: 'tool-bash', name: '@deepseek-ai/dsh-tool-bash' },
+      { id: 'tool-fs', name: '@deepseek-ai/dsh-tool-fs' },
+      { id: 'custom-current', name: '@example/current' },
+    ],
+    allowedTools: ['bash', 'read', 'write'],
+    allowedSkills: [],
+    prompt: { overrides: {}, disabled: [], custom: [], order: null },
+    source: { kind: 'preset', presetId: 'standard' },
+  }
+  let submitted = null
+  const mounted = mountAgentPane({
+    call: async (method, payload) => {
+      if (method === 'agentPresetWorkspace') return workspace
+      if (method === 'agentPresetSource') {
+        return {
+          suggestedPresetId: 'deck-copy', promptSource: 'empty', warnings: [],
+          availableTools: ['bash', 'read', 'write'], availableSkills: [],
+          draft: sourceDraft,
+        }
+      }
+      if (method === 'createAgentPresetV2') {
+        submitted = payload.draft
+        return {
+          presetId: payload.draft.presetId,
+          name: payload.draft.name,
+          packageName: 'dsh-context-deck-preset-' + payload.draft.presetId,
+          defaultToolCount: payload.draft.allowedTools.length,
+          defaultSkillCount: payload.draft.allowedSkills.length,
+          application: 'applied',
+        }
+      }
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await mounted.settle()
+  await findButton(mounted.tree(), '从当前会话复制').props.onClick()
+  await mounted.settle()
+  let tree = mounted.tree()
+  nodeById(tree, 'cdeck-agentpreset-scenario').props.onChange({ target: { value: 'scene-template' } })
+  tree = mounted.tree()
+  await nodeById(tree, 'cdeck-agentpreset-scenario-tools').props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  assert.equal(nodesWithProp(tree, 'data-feature-id', 'tool-bash').length, 0)
+  assert.equal(nodesWithProp(tree, 'data-feature-id', 'tool-fs-search').length, 1)
+  assert.equal(nodesWithProp(tree, 'data-feature-id', 'tool-fs').length, 1)
+  assert.equal(nodesWithProp(tree, 'data-feature-id', 'persona').length, 1)
+  assert.equal(nodesWithProp(tree, 'data-feature-id', 'skill-filesystem').length, 0)
+  assert.equal(findFieldControl(tree, 'persona', 'prefix').props.value, 'Old persona.')
+  assert.equal(findToolCheckbox(tree, 'glob').props.checked, true)
+  assert.equal(findToolCheckbox(tree, 'read').props.checked, true)
+  assert.equal(findToolCheckbox(tree, 'write').props.checked, false)
+  assert.equal(findToolCheckbox(tree, 'bash').props.checked, false)
+  assert.equal(findFieldControl(tree, 'tool-fs', 'write').props.checked, false)
+  assert.match(textOf(tree), /已启用工具：glob · 未启用：grep/)
+
+  await nodeById(tree, 'cdeck-agentpreset-scenario-skills').props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  assert.equal(nodesWithProp(tree, 'data-feature-id', 'skill-filesystem').length, 1)
+  assert.equal(findSkillCheckbox(tree, 'filesystem').props.checked, true)
+  assert.equal(findToolCheckbox(tree, 'bash').props.checked, false)
+
+  nodeById(tree, 'cdeck-agentpreset-v2-name').props.onChange({ target: { value: '局部导入' } })
+  tree = mounted.tree()
+  await nodeById(tree, 'cdeck-agentpreset-save').props.onClick()
+  await mounted.settle()
+  assert.ok(submitted)
+  assert.deepEqual([...submitted.allowedTools], ['glob', 'read'])
+  assert.deepEqual([...submitted.allowedSkills], ['filesystem'])
+  assert.ok(submitted.plugins.some(entry => entry.id === 'custom-current'))
+  assert.ok(submitted.plugins.some(entry => entry.id === 'persona' && entry.config.prefix === 'Old persona.'))
+  assert.equal(submitted.plugins.some(entry => entry.id === 'tool-bash'), false)
+  assert.ok(submitted.plugins.some(entry => entry.id === 'tool-fs-search'))
+  assert.ok(submitted.plugins.some(entry => entry.id === 'skill-filesystem'))
+  assert.equal(submitted.plugins.some(entry => entry.id === 'template-only-plugin'), false)
+})
+
+test('agent pane shows create failures next to the save button and clears them on edit', async () => {
+  const mounted = mountAgentPane({
+    call: async (method) => {
+      if (method === 'agentPresetWorkspace') return makePresetWorkspace()
+      if (method === 'agentPresetSource') return makeBlankSource()
+      if (method === 'createAgentPresetV2') throw new Error('install exploded')
+      throw new Error('unexpected call: ' + method)
+    },
+  })
+  await mounted.settle()
+  await findButton(mounted.tree(), '空白创建').props.onClick()
+  await mounted.settle()
+  let tree = mounted.tree()
+  nodeById(tree, 'cdeck-agentpreset-v2-name').props.onChange({ target: { value: '失败测试' } })
+  tree = mounted.tree()
+  await nodeById(tree, 'cdeck-agentpreset-save').props.onClick()
+  await mounted.settle()
+  tree = mounted.tree()
+  const alert = nodeById(tree, 'cdeck-agentpreset-save-error')
+  assert.ok(alert)
+  assert.equal(alert.props.role, 'alert')
+  assert.equal(alert.props.tabIndex, -1)
+  assert.match(textOf(alert), /install exploded/)
+  assert.equal((textOf(tree).match(/install exploded/g) || []).length, 1)
+  // Editing the draft clears the stale submit error.
+  nodeById(tree, 'cdeck-agentpreset-v2-name').props.onChange({ target: { value: '再试一次' } })
+  tree = mounted.tree()
+  assert.equal(nodeById(tree, 'cdeck-agentpreset-save-error'), undefined)
 })
 
 test('agent pane reports a restart-required install and warns when an existing ID is taken', async () => {

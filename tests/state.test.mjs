@@ -127,6 +127,41 @@ test('saved scenarios normalize their control config and reject invalid lists', 
   ]), /duplicate id/)
 })
 
+test('full scenarios preserve optional template snapshots and validate them', () => {
+  const [scenario] = normalizeScenarios([{
+    id: 'scenario-template',
+    name: 'Template',
+    config: { disabledTools: [], disabledSkills: [], prompt: {} },
+    template: {
+      version: 1,
+      plugins: [
+        { id: 'persona', name: '@deepseek-ai/dsh-persona', config: { prefix: 'Hi' } },
+        {
+          id: 'delegation', name: 'cordis:group', group: true,
+          config: [{ id: 'tool-subagent', name: '@deepseek-ai/dsh-tool-subagent' }],
+        },
+      ],
+      allowedTools: ['write', 'bash', 'run_code', 'write'],
+      allowedSkills: ['alpha', 'alpha'],
+    },
+  }])
+  assert.deepEqual(scenario.template.allowedTools, ['bash', 'write'])
+  assert.deepEqual(scenario.template.allowedSkills, ['alpha'])
+  assert.equal(scenario.template.plugins[1].config[0].id, 'tool-subagent')
+
+  const base = { id: 's', name: 'S', config: { disabledTools: [], disabledSkills: [], prompt: {} } }
+  assert.throws(() => normalizeScenarios([{ ...base, template: { version: 2, plugins: [], allowedTools: [], allowedSkills: [] } }]), /version/)
+  assert.throws(() => normalizeScenarios([{ ...base, template: { version: 1, plugins: 'bad', allowedTools: [], allowedSkills: [] } }]), /plugins/)
+  assert.throws(() => normalizeScenarios([{ ...base, template: {
+    version: 1,
+    plugins: [{ id: 'g', name: 'cordis:group', group: true, config: 'bad' }],
+    allowedTools: [], allowedSkills: [],
+  } }]), /child entry list/)
+  assert.throws(() => normalizeScenarios([{
+    ...base, kind: 'prompt', template: { version: 1, plugins: [], allowedTools: [], allowedSkills: [] },
+  }]), /only valid for full scenarios/)
+})
+
 test('prompt-only scenarios, record baselines, and reusable preset assets normalize', () => {
   const prompt = { overrides: { core: { text: 'Focus.', interpolate: false } }, disabled: ['tail'], custom: [], order: null }
   const [scenario] = normalizeScenarios([{

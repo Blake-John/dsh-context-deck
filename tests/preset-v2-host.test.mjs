@@ -322,10 +322,12 @@ test('creating a V2 preset saves defaults without creating a bound prompt scenar
   assert.equal(calls.installs.length, 1)
   assert.equal(calls.installs[0].installOptions.expected.name, 'dsh-context-deck-preset-review-v2')
   const patch = await readFile(join(root, 'review-v2', 'cordis.patch.yml'), 'utf8')
-  assert.match(patch, /dsh-context-deck\/preset/)
-  assert.match(patch, /allowedTools/)
-  assert.doesNotMatch(patch, /disabledTools/)
-  assert.doesNotMatch(patch, /disabledSkills/)
+  assert.doesNotMatch(patch, /dsh-context-deck\/preset/)
+  assert.match(patch, /dsh-context-deck\/scenario/)
+  assert.match(patch, /@deepseek-ai\/dsh-tool-registry-native/)
+  assert.match(patch, /allow:/)
+  assert.match(patch, /disabledTools: \[\]/)
+  assert.match(patch, /disabledSkills: \[\]/)
   const snap = await call('snapshot', { sessionId: 's1' })
   assert.equal(snap.scenarios.some(item => item.boundPresetId === 'review-v2'), false)
   assert.equal(snap.scenarios.length, 0)
@@ -413,7 +415,8 @@ test('a V2 preset source can be copied again and keeps its default tools, skills
   assert.deepEqual(source.draft.allowedSkills, ['alpha'])
   assert.equal(source.draft.prompt.overrides.core.text, 'Review prompt.')
   assert.equal(source.promptSource, 'preset-default')
-  assert.equal(source.draft.plugins.length, 2)
+  assert.equal(source.draft.plugins.length, 3)
+  assert.ok(source.draft.plugins.some(entry => entry.name === '@deepseek-ai/dsh-tool-registry-native'))
   assert.ok(registered.has(created.presetId))
 })
 
@@ -647,4 +650,89 @@ test('tool/skill fragment presets can be saved, loaded through workspace, and de
   await call('deleteFragmentPreset', { kind: 'tool', id: toolSaved.asset.id })
   const after = await call('agentPresetWorkspace', { sessionId: 's1' })
   assert.equal(after.assets.toolPresets.length, 0)
+})
+
+test('saving and updating scenarios captures a preset template and exact enabled tools/skills', async (t) => {
+  const { call, presets } = await setup(t)
+  await call('setTool', { sessionId: 's1', name: 'bash', enabled: false })
+  await call('setSkill', { sessionId: 's1', name: 'beta', enabled: false })
+  const saved = await call('saveScenario', { sessionId: 's1', name: 'Template scene' })
+  const scenarioId = saved.operation.scenarioId
+  let workspace = await call('agentPresetWorkspace', { sessionId: 's1' })
+  let scenario = workspace.scenarios.find(item => item.id === scenarioId)
+  assert.equal(scenario.template.version, 1)
+  assert.deepEqual(scenario.template.plugins.map(entry => entry.id), ['persona', 'tool-bash', 'tool-fs'])
+  assert.equal(typeof scenario.template.plugins[1].disabled.$dshJs, 'string')
+  assert.deepEqual([...scenario.template.allowedTools], ['read', 'web', 'write'])
+  assert.deepEqual([...scenario.template.allowedSkills], ['alpha', 'gamma'])
+  assert.deepEqual([...scenario.config.disabledTools], ['bash'])
+  assert.deepEqual([...scenario.config.disabledSkills], ['beta'])
+
+  // Prompt-only scenarios never carry a template.
+  const promptSaved = await call('savePromptPreset', {
+    name: 'Prompt template',
+    prompt: { overrides: { core: { text: 'Prompt only.', interpolate: false } }, disabled: [], custom: [], order: null },
+  })
+  workspace = await call('agentPresetWorkspace', { sessionId: 's1' })
+  assert.equal(workspace.scenarios.find(item => item.id === promptSaved.scenario.id).template, undefined)
+
+  // Updating from current refreshes the template's exact enabled sets.
+  await call('setTool', { sessionId: 's1', name: 'bash', enabled: true })
+  await call('setTool', { sessionId: 's1', name: 'read', enabled: false })
+  await call('updateScenario', { sessionId: 's1', scenarioId })
+  workspace = await call('agentPresetWorkspace', { sessionId: 's1' })
+  scenario = workspace.scenarios.find(item => item.id === scenarioId)
+  assert.deepEqual([...scenario.template.allowedTools], ['bash', 'web', 'write'])
+  assert.deepEqual(scenario.template.plugins.map(entry => entry.id), ['persona', 'tool-bash', 'tool-fs'])
+
+  // Older scenarios (or a failed capture) still save without a template.
+  const originalRead = presets.readDocument
+  presets.readDocument = async () => { throw new Error('not readable') }
+  const legacy = await call('saveScenario', { sessionId: 's1', name: 'Legacy scene' })
+  workspace = await call('agentPresetWorkspace', { sessionId: 's1' })
+  assert.equal(workspace.scenarios.find(item => item.id === legacy.operation.scenarioId).template, undefined)
+  presets.readDocument = originalRead
+})
+
+test('V3 preset stores scenario defaults in config and copies them into every new session', async (t) => {
+  const { call, root, addAgent, emitAgentCreated } = await setup(t)
+  const draft = sampleDraft({
+    plugins: [
+      ...sampleDraft().plugins,
+      { id: 'tool-skill', name: '@deepseek-ai/dsh-tool-skill' },
+    ],
+    disabledTools: ['read'],
+    disabledSkills: ['alpha'],
+  })
+  await call('createAgentPresetV2', { draft })
+  const patch = await readFile(join(root, 'review-v2', 'cordis.patch.yml'), 'utf8')
+  assert.match(patch, /@deepseek-ai\/dsh-tool-skill/)
+  assert.match(patch, /excludedSkills:\n\s+- "beta"\n\s+- "gamma"/)
+  assert.match(patch, /disabledTools:\n\s+- "read"/)
+  assert.match(patch, /disabledSkills:\n\s+- "alpha"/)
+
+  const first = addAgent({ id: 'v3-first' })
+  first.ctx._agentPresetId = 'review-v2'
+  await emitAgentCreated(first)
+  let snap = await call('snapshot', { sessionId: 'v3-first' })
+  assert.equal(snap.prompt.sections.find(section => section.name === 'core').text, 'Review prompt.')
+  assert.deepEqual(snap.active.disabledTools, ['read'])
+  assert.deepEqual(snap.active.disabledSkills, ['alpha'])
+
+  // Editing the session's scenario copy must not touch the preset config.
+  await call('setTool', { sessionId: 'v3-first', name: 'read', enabled: true })
+  await call('setSkill', { sessionId: 'v3-first', name: 'alpha', enabled: true })
+  snap = await call('snapshot', { sessionId: 'v3-first' })
+  assert.deepEqual(snap.active.disabledTools, [])
+  assert.deepEqual(snap.active.disabledSkills, [])
+  const unchanged = await readFile(join(root, 'review-v2', 'cordis.patch.yml'), 'utf8')
+  assert.equal(unchanged, patch)
+
+  // A later session receives a fresh copy of the preset's defaults.
+  const second = addAgent({ id: 'v3-second' })
+  second.ctx._agentPresetId = 'review-v2'
+  await emitAgentCreated(second)
+  snap = await call('snapshot', { sessionId: 'v3-second' })
+  assert.deepEqual(snap.active.disabledTools, ['read'])
+  assert.deepEqual(snap.active.disabledSkills, ['alpha'])
 })

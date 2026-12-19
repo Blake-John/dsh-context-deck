@@ -193,7 +193,7 @@ test('management lists only generated presets and marks the default preset', asy
   const [item] = management.managed
   assert.equal(item.presetId, 'review-v2')
   assert.equal(item.name, 'Review V2')
-  assert.equal(item.format, 2)
+  assert.equal(item.format, 3)
   assert.equal(item.legacy, false)
   assert.equal(item.canEdit, true)
   assert.equal(item.canDelete, true)
@@ -216,7 +216,7 @@ test('edit source and HMR update keep the preset id and update the default setti
   await call('createAgentPresetV2', { draft: sampleDraft() })
   const source = await call('agentPresetEditSource', { presetId: 'review-v2' })
   assert.equal(source.presetId, 'review-v2')
-  assert.equal(source.format, 2)
+  assert.equal(source.format, 3)
   assert.equal(typeof source.revision, 'string')
   assert.deepEqual(source.draft.allowedTools, ['read', 'subagent'])
   assert.deepEqual(source.draft.allowedSkills, ['alpha'])

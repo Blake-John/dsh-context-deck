@@ -2,7 +2,7 @@
   "name": "dsh-context-deck",
   "version": "0.6.0",
   "type": "module",
-  "description": "按会话控制注入模型的工具、技能与系统提示，提供完整注入预览，并在独立工作台创建、编辑和删除 Agent Preset。预设自身保存插件组合、可用工具/技能与默认提示，运行时按可用能力边界限制；创建时从场景导入配置，不绑定场景；创建页支持场景导入前置、配置项说明、完整配置 YAML 实时同步，会话与场景只能在已配置能力范围内调整。",
+  "description": "按会话控制注入模型的工具、技能与系统提示，提供完整注入预览，并在独立工作台创建、编辑和删除 Agent Preset。预设通过原生工具注册表 allowlist 与技能静态排除配置固化可用能力，并把默认场景（提示及默认禁用项）写入配置；创建时可从带模板快照的场景还原来源预设的功能组合、实际启用的工具/技能与提示策略，不绑定场景；创建页支持场景导入前置、配置项说明、完整配置 YAML 实时同步和保存错误就近展示，会话与场景只能在已配置能力范围内调整。",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -18,7 +18,8 @@
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./scenario": "./scenario.js"
   },
   "files": [
     "index.js",
@@ -30,7 +31,8 @@
     "icon.svg",
     "docs/*.md",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "scenario.js"
   ],
   "scripts": {
     "test": "node --test tests/*.test.mjs",
