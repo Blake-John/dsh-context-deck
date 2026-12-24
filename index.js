@@ -67,14 +67,11 @@ const TOOL_PROMPT_ORDER_FALLBACKS = Object.freeze({
   TOOL_SESSION_QUERY: 2300,
   TOOL_GOAL: 2400,
   TOOL_SCHEDULE: 2500,
-  TOOL_WORKFLOW: 2600,
-  TOOL_RALPH: 2700,
   TOOL_SUBAGENT: 2800,
   TOOL_REPORT: 2900,
   TOOL_COMPUTER_USE: 3000,
   MCP_SERVERS: 3100,
   TOOLS_SDK: 5000,
-  STRUCTURED_OUTPUT: 9900,
 })
 
 const MCP_RESOURCE_TOOLS = Object.freeze([
@@ -1680,17 +1677,11 @@ class ContextDeckHost {
       const toolService = this.ctx.get('tools')
       if (toolService !== undefined) {
         try {
-          if (typeof toolService.names === 'function') {
-            const names = toolService.names(scope.key)
-            tools = [...new Set([
-              ...(names?.known ?? []),
-              ...(names?.restrictable ?? []),
-            ])].filter(name => typeof name === 'string' && name.length > 0)
-          } else {
-            tools = [...new Set((toolService.getAll(scope.key) ?? [])
-              .map(definition => definition?.name)
-              .filter(name => typeof name === 'string' && name.length > 0))]
-          }
+          // `getAll` is the public scoped enumeration; do not rely on the
+          // service's private `names()` helper, which is not a contract.
+          tools = [...new Set((toolService.getAll(scope.key) ?? [])
+            .map(definition => definition?.name)
+            .filter(name => typeof name === 'string' && name.length > 0))]
         } catch (error) {
           warnings.push(`Could not list tools from source preset "${presetId}": ${errorMessage(error)}`)
         }

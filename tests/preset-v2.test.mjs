@@ -144,6 +144,8 @@ test('the catalog includes subagent preset fields and first-party feature groups
     assert.ok(keys.includes(key), key)
   }
   assert.ok(PRESET_CATALOG.groups.delegation)
+  assert.equal(PRESET_CATALOG.groups.delegation.isolate, undefined)
+  assert.equal(PRESET_CATALOG.features.some(feature => feature.id === 'workflow-ptc' || feature.id === 'tool-workflow'), false)
   assert.ok(PRESET_CATALOG.features.some(feature => feature.group === 'planning'))
   assert.ok(PRESET_CATALOG.features.every(feature => typeof feature.titleKey === 'string'))
 })

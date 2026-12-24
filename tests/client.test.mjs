@@ -881,7 +881,7 @@ function makePresetWorkspace(overrides = {}) {
         { id: 'delegation', titleKey: 'agentCategoryDelegation' },
       ],
       groups: {
-        delegation: { id: 'delegation', name: 'cordis:group', group: true, isolate: { workflowEngine: true } },
+        delegation: { id: 'delegation', name: 'cordis:group', group: true },
       },
       features: [
         {
@@ -1189,7 +1189,7 @@ test('agent pane builds a preset from blank with a subagent feature and saves th
   assert.ok(group)
   assert.equal(group.name, 'cordis:group')
   assert.equal(group.group, true)
-  assert.deepEqual(group.isolate, { workflowEngine: true })
+  assert.equal(group.isolate, undefined)
   const subagent = group.config.find(entry => entry.id === 'tool-subagent')
   assert.ok(subagent)
   assert.equal(subagent.name, '@deepseek-ai/dsh-tool-subagent')
