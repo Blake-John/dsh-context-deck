@@ -8,8 +8,6 @@ import { parseEntryYaml, stringifyEntryYaml } from '../lib/entry-yaml.js'
 import { buildPresetBundleV2Files, normalizePresetDraft } from '../lib/preset-v2.js'
 import { writeGeneratedPresetV2 } from '../lib/agent-preset-store.js'
 
-const flush = () => new Promise(resolve => setTimeout(resolve, 0))
-
 const STANDARD_CONTENT = [
   '- id: persona',
   "  name: '@deepseek-ai/dsh-persona'",
@@ -504,8 +502,8 @@ test('switching a pristine pre-turn session to a V2 preset applies its defaults'
   assert.equal(snap.prompt.sections.find(section => section.name === 'core').text, 'You are helpful. Hello {{who}}.')
   agent.ctx._agentPresetId = 'review-v2'
   emitSessionEvent(agent, { type: 'agent-preset/selected', data: { agentPreset: 'review-v2' } })
-  await flush()
-  await flush()
+  // The snapshot RPC must wait for the in-flight preset switch, whose file
+  // reads can outlast a fixed tick count on a slow runner.
   snap = await call('snapshot', { sessionId: 'switch-target' })
   assert.equal(snap.prompt.sections.find(section => section.name === 'core').text, 'Review prompt.')
   assert.deepEqual(snap.active.disabledTools, [])

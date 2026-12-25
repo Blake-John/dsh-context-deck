@@ -589,6 +589,7 @@ class ContextDeckHost {
     this.controllers = new Map()
     this.setupPending = new Map()
     this.sessionLocks = new Map()
+    this.presetSwitchPending = new Map()
     this.presetLocks = new Map()
     this.presetDefaultsCache = new Map()
     this.globalLock = Promise.resolve()
@@ -906,7 +907,7 @@ class ContextDeckHost {
         const controller = this.controllers.get(String(session.id))
         if (controller !== undefined && controller.agent.session === session) {
           controller.handleSessionEvent(event)
-          if (event.type === 'agent-preset/selected') void this.handleAgentPresetSelected(controller)
+          if (event.type === 'agent-preset/selected') this.queuePresetSwitch(controller)
         }
       })
       return async () => {
@@ -967,6 +968,26 @@ class ContextDeckHost {
     } finally {
       this.setupPending.delete(id)
     }
+  }
+
+  /**
+   * Apply a preset switch in the background while tracking it per session.
+   *
+   * Applying defaults reads the generated preset from disk, so an RPC that
+   * arrives right after the event can otherwise observe the previous preset.
+   * Queue switches in event order and let {@link getController} wait for the
+   * in-flight application before serving any snapshot or mutation.
+   * @param controller - session controller whose preset changed.
+   */
+  queuePresetSwitch(controller) {
+    const id = controller.id
+    const previous = this.presetSwitchPending.get(id) ?? Promise.resolve()
+    const pending = previous.catch(() => {}).then(() => this.handleAgentPresetSelected(controller))
+    this.presetSwitchPending.set(id, pending)
+    const settle = () => {
+      if (this.presetSwitchPending.get(id) === pending) this.presetSwitchPending.delete(id)
+    }
+    void pending.then(settle, settle)
   }
 
   promptScenarioForPreset(presetId) {
@@ -1191,7 +1212,13 @@ class ContextDeckHost {
     const id = String(sessionId)
     const agent = this.ctx.agents.get(id)
     if (agent === undefined) fail('SESSION_INACTIVE', 'This session is not active; open it before changing its context.')
-    return await this.ensureAgent(agent)
+    const controller = await this.ensureAgent(agent)
+    while (true) {
+      const pending = this.presetSwitchPending.get(id)
+      if (pending === undefined) return controller
+      await pending.catch(() => {})
+      if (this.presetSwitchPending.get(id) === pending) this.presetSwitchPending.delete(id)
+    }
   }
 
   withSessionLock(sessionId, fn) {
